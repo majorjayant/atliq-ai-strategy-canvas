@@ -81,7 +81,29 @@ export const Dashboard = () => {
       <AppHeader />
       
       {/* Header */}
-      <div className="border-b border-border bg-gradient-to-r from-primary/10 via-background to-background">\n        <div className="max-w-7xl mx-auto px-4 md:px-8 py-8">\n          <div className="flex items-center justify-between">\n            <div>\n              <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight mb-2" data-testid="dashboard-title">\n                Canvas Dashboard\n              </h1>\n              <p className="text-lg text-muted-foreground">\n                Manage all your strategy canvases and client responses\n              </p>\n            </div>\n            <Button\n              onClick={() => navigate('/builder')}\n              size="lg"\n              className="bg-primary hover:bg-primary/90"\n              data-testid="create-new-btn"\n            >\n              <Plus className="w-5 h-5 mr-2" />\n              Create New Canvas\n            </Button>\n          </div>\n        </div>\n      </div>
+      <div className="border-b border-border bg-gradient-to-r from-primary/10 via-background to-background">
+        <div className="max-w-7xl mx-auto px-4 md:px-8 py-8">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight mb-2" data-testid="dashboard-title">
+                Canvas Dashboard
+              </h1>
+              <p className="text-lg text-muted-foreground">
+                Manage all your strategy canvases and client responses
+              </p>
+            </div>
+            <Button
+              onClick={() => navigate('/builder')}
+              size="lg"
+              className="bg-primary hover:bg-primary/90"
+              data-testid="create-new-btn"
+            >
+              <Plus className="w-5 h-5 mr-2" />
+              Create New Canvas
+            </Button>
+          </div>
+        </div>
+      </div>
 
       <div className="max-w-7xl mx-auto px-4 md:px-8 py-8">
         {/* Stats Cards */}
