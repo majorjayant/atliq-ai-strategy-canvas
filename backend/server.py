@@ -44,6 +44,24 @@ class ParseRequest(BaseModel):
     raw_text: str
     client_name: Optional[str] = "Generated Canvas"
 
+class CanvasCreate(BaseModel):
+    client_name: str
+    config: Dict[str, Any]
+
+class Canvas(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    client_name: str
+    config: Dict[str, Any]
+    section_count: int = 0
+    question_count: int = 0
+    response_count: int = 0
+    completed_responses: int = 0
+    is_active: bool = True
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
 class CanvasStateCreate(BaseModel):
     canvas_id: str
     client_name: str
