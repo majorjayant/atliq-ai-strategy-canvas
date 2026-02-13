@@ -1,0 +1,41 @@
+Phase 1: Company Overview
+Context: Understanding your business fundamentals.
+
+1. Company Mission: What is the core purpose of your company?
+
+Reasoning: This helps align all initiatives with your fundamental goals.
+
+2. Target Market: Who are your primary customers?
+
+Options:
+- Small Businesses (1-50 employees)
+- Mid-Market Companies (51-500 employees)
+- Enterprise (500+ employees)
+- Consumers (B2C)
+
+Reasoning: Understanding your audience shapes product development.
+
+Phase 2: Product Strategy
+Context: Defining what you're building.
+
+3. Key Features: What features are essential for your product?
+
+Options:
+- User Dashboard
+- Analytics & Reporting
+- Mobile App
+- API Integration
+- Custom Workflows
+
+Reasoning: Prioritizing features prevents scope creep.
+
+4. Success Metrics: How will you measure success?
+
+Options:
+- Monthly Recurring Revenue (MRR)
+- User Growth Rate
+- Customer Satisfaction (NPS)
+- Product Adoption
+- Churn Rate
+
+Reasoning: Clear metrics enable data-driven decisions.
