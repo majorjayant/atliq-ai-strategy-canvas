@@ -15,21 +15,54 @@ export const CanvasEngine = () => {
   const [config, setConfig] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [existingResponse, setExistingResponse] = useState(null);
+  const [viewMode, setViewMode] = useState('edit'); // 'edit' or 'view'
   
   const effectiveCanvasId = canvasId || 'default';
   const { state, updateField, getFieldValue, isSaving, getCompletionPercentage } = useCanvasState(effectiveCanvasId);
 
-  // Load canvas configuration
+  // Track online status
+  useEffect(() => {
+    if (!canvasId) return;
+
+    const updateOnlineStatus = async () => {
+      try {
+        await axios.post(`${API}/canvases/${canvasId}/online`);
+      } catch (error) {
+        console.error('Failed to update online status:', error);
+      }
+    };
+
+    // Update immediately
+    updateOnlineStatus();
+
+    // Update every 10 seconds
+    const interval = setInterval(updateOnlineStatus, 10000);
+
+    // Cleanup on unmount
+    return () => {
+      clearInterval(interval);
+      // Mark as offline
+      axios.post(`${API}/canvases/${canvasId}/offline`).catch(() => {});
+    };
+  }, [canvasId]);
+
+  // Load canvas configuration and existing response
   useEffect(() => {
     const loadConfig = async () => {
       try {
         let response;
         if (canvasId) {
-          // Load specific canvas by ID
           const canvasResponse = await axios.get(`${API}/canvases/${canvasId}`);
           response = { data: canvasResponse.data.config };
+          
+          // Load existing response if any
+          const stateResponse = await axios.get(`${API}/canvas/${canvasId}`);
+          if (stateResponse.data.answers && Object.keys(stateResponse.data.answers).length > 0) {
+            setExistingResponse(stateResponse.data.answers);
+            setViewMode('view');
+          }
         } else {
-          // Load default config (legacy support)
           response = await axios.get(`${API}/canvas/config`);
         }
         setConfig(response.data);
