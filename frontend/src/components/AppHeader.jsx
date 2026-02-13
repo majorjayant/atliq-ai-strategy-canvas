@@ -22,6 +22,7 @@ export const AppHeader = ({ showBackToDashboard = false }) => {
           <button
             onClick={() => navigate('/')}
             className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+            data-testid="back-to-dashboard-btn"
           >
             ← Back to Dashboard
           </button>
