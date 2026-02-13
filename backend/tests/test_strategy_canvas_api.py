@@ -502,5 +502,229 @@ class TestExistingCanvasData:
         print("✓ Q10 (Truth Protocol) correctly has radio-card with options")
 
 
+class TestDesiTicketWalaCanvas:
+    """Tests for DesiTicketWala canvas with v4 parser component types"""
+    
+    def test_desitw_canvas_exists_with_correct_structure(self):
+        """Test DesiTicketWala canvas has correct structure"""
+        canvas_id = "960b1145-c272-45ca-b71e-61060aec02e6"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        assert response.status_code == 200
+        data = response.json()
+        
+        assert data["id"] == canvas_id
+        assert "DesiTicketWala" in data["client_name"]
+        assert data["section_count"] == 2
+        assert data["question_count"] == 10
+        print(f"✓ DesiTicketWala canvas found: {data['client_name']}")
+    
+    def test_desitw_canvas_has_all_component_types(self):
+        """Test DesiTicketWala canvas has all 6+ component types"""
+        canvas_id = "960b1145-c272-45ca-b71e-61060aec02e6"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        assert response.status_code == 200
+        data = response.json()
+        
+        questions = []
+        for section in data["config"]["sections"]:
+            questions.extend(section["questions"])
+        
+        component_types = {q["componentType"] for q in questions}
+        
+        # Check required component types
+        assert "textarea" in component_types, "Missing textarea"
+        assert "slider" in component_types, "Missing slider"
+        assert "radio-card" in component_types, "Missing radio-card"
+        assert "tagify" in component_types, "Missing tagify"
+        assert "dropdown" in component_types, "Missing dropdown"
+        assert "date-range" in component_types, "Missing date-range"
+        
+        print(f"✓ DesiTicketWala canvas has all component types: {component_types}")
+    
+    def test_desitw_q1_textarea(self):
+        """Test Q1 (Market Saturation) renders as textarea"""
+        canvas_id = "960b1145-c272-45ca-b71e-61060aec02e6"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q1 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q1")
+        assert q1["componentType"] == "textarea"
+        assert "Market Saturation" in q1["label"]
+        print("✓ Q1 Market Saturation is textarea")
+    
+    def test_desitw_q2_slider_with_percentage(self):
+        """Test Q2 (Price Elasticity) renders as slider with % display"""
+        canvas_id = "960b1145-c272-45ca-b71e-61060aec02e6"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q2 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q2")
+        assert q2["componentType"] == "slider"
+        assert "Price Elasticity" in q2["label"]
+        assert "sliderConfig" in q2
+        assert q2["sliderConfig"]["unit"] == "%"
+        print(f"✓ Q2 Price Elasticity is slider with config: {q2['sliderConfig']}")
+    
+    def test_desitw_q3_date_range(self):
+        """Test Q3 (Demand Seasonality) renders as date-range picker"""
+        canvas_id = "960b1145-c272-45ca-b71e-61060aec02e6"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q3 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q3")
+        assert q3["componentType"] == "date-range"
+        assert "Demand Seasonality" in q3["label"]
+        print("✓ Q3 Demand Seasonality is date-range")
+    
+    def test_desitw_q4_radio_card_with_3_options(self):
+        """Test Q4 (CAC) renders as radio-card with 3 options"""
+        canvas_id = "960b1145-c272-45ca-b71e-61060aec02e6"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q4 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q4")
+        assert q4["componentType"] == "radio-card"
+        assert "options" in q4
+        assert len(q4["options"]) == 3
+        assert "Performance Marketing" in q4["options"]
+        assert "SEO" in q4["options"]
+        assert "Referrals" in q4["options"]
+        print(f"✓ Q4 CAC is radio-card with options: {q4['options']}")
+    
+    def test_desitw_q6_tagify(self):
+        """Test Q6 (Fan Loyalty) renders as tagify"""
+        canvas_id = "960b1145-c272-45ca-b71e-61060aec02e6"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q6 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q6")
+        assert q6["componentType"] == "tagify"
+        assert "Fan Loyalty" in q6["label"]
+        print("✓ Q6 Fan Loyalty is tagify")
+    
+    def test_desitw_q7_slider_0_to_100(self):
+        """Test Q7 (Fraud Sensitivity) renders as slider with 0-100%"""
+        canvas_id = "960b1145-c272-45ca-b71e-61060aec02e6"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q7 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q7")
+        assert q7["componentType"] == "slider"
+        assert "Fraud Sensitivity" in q7["label"]
+        assert q7["sliderConfig"]["min"] == 0
+        assert q7["sliderConfig"]["max"] == 100
+        print(f"✓ Q7 Fraud Sensitivity is slider 0-100%: {q7['sliderConfig']}")
+    
+    def test_desitw_q8_tagify(self):
+        """Test Q8 (Vibe Taxonomy) renders as tagify"""
+        canvas_id = "960b1145-c272-45ca-b71e-61060aec02e6"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q8 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q8")
+        assert q8["componentType"] == "tagify"
+        assert "Vibe" in q8["label"]
+        print("✓ Q8 Vibe Taxonomy is tagify")
+    
+    def test_desitw_q10_dropdown_with_4_options(self):
+        """Test Q10 (Churn Trigger) renders as dropdown with 4 options"""
+        canvas_id = "960b1145-c272-45ca-b71e-61060aec02e6"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q10 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q10")
+        assert q10["componentType"] == "dropdown"
+        assert "Churn Trigger" in q10["label"]
+        assert "options" in q10
+        assert len(q10["options"]) == 4
+        assert "Latency" in q10["options"]
+        assert "Payment Failure" in q10["options"]
+        assert "Hidden Costs" in q10["options"]
+        assert "UX Friction" in q10["options"]
+        print(f"✓ Q10 Churn Trigger is dropdown with options: {q10['options']}")
+
+
+class TestParserV4ResponseTypes:
+    """Tests for parser v4 response type detection from keywords"""
+    
+    def test_parser_detects_slider_from_rate_keyword(self):
+        """Parser should detect slider from 'rate' keyword"""
+        sample = """Phase 1: Test
+Context: Testing parser.
+
+1. Sensitivity: Rate your tolerance for false positives.
+
+Reasoning: This determines the threshold.
+"""
+        response = requests.post(f"{BASE_URL}/api/parse", json={
+            "raw_text": sample,
+            "client_name": "TEST_Parser_Slider"
+        })
+        assert response.status_code == 200
+        q = response.json()["config"]["sections"][0]["questions"][0]
+        assert q["componentType"] == "slider"
+        print("✓ Parser detects slider from 'rate' keyword")
+    
+    def test_parser_detects_tagify_from_list_keyword(self):
+        """Parser should detect tagify from 'list the' keyword"""
+        sample = """Phase 1: Test
+Context: Testing parser.
+
+1. Keywords: List the primary attributes you want to tag.
+
+Reasoning: Tagging is useful.
+"""
+        response = requests.post(f"{BASE_URL}/api/parse", json={
+            "raw_text": sample,
+            "client_name": "TEST_Parser_Tagify"
+        })
+        assert response.status_code == 200
+        q = response.json()["config"]["sections"][0]["questions"][0]
+        assert q["componentType"] == "tagify"
+        print("✓ Parser detects tagify from 'list the' keyword")
+    
+    def test_parser_detects_date_range_from_window_keyword(self):
+        """Parser should detect date-range from 'window' keyword"""
+        sample = """Phase 1: Test
+Context: Testing parser.
+
+1. Seasonality: Select the peak window for your events.
+
+Reasoning: Seasonal planning is critical.
+"""
+        response = requests.post(f"{BASE_URL}/api/parse", json={
+            "raw_text": sample,
+            "client_name": "TEST_Parser_DateRange"
+        })
+        assert response.status_code == 200
+        q = response.json()["config"]["sections"][0]["questions"][0]
+        assert q["componentType"] == "date-range"
+        print("✓ Parser detects date-range from 'window' keyword")
+    
+    def test_parser_detects_dropdown_from_primary_reason_keyword(self):
+        """Parser should detect dropdown from 'primary reason' keyword with options"""
+        sample = """Phase 1: Test
+Context: Testing parser.
+
+1. Churn: What is the primary reason for drop-off?
+
+Options:
+- Latency
+- Cost
+- UX Issues
+
+Reasoning: Understanding drop-off.
+"""
+        response = requests.post(f"{BASE_URL}/api/parse", json={
+            "raw_text": sample,
+            "client_name": "TEST_Parser_Dropdown"
+        })
+        assert response.status_code == 200
+        q = response.json()["config"]["sections"][0]["questions"][0]
+        assert q["componentType"] == "dropdown"
+        assert "options" in q
+        print("✓ Parser detects dropdown from 'primary reason' + options")
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
