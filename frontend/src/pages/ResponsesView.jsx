@@ -17,6 +17,7 @@ export const ResponsesView = () => {
 
   useEffect(() => {
     loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canvasId]);
 
   const loadData = async () => {
