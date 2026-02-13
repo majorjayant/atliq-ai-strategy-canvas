@@ -10,18 +10,27 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
 export const CanvasEngine = () => {
+  const { canvasId } = useParams();
   const [config, setConfig] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   
-  const canvasId = 'inditech-atliq-v1';
-  const { state, updateField, getFieldValue, isSaving, getCompletionPercentage } = useCanvasState(canvasId);
+  const effectiveCanvasId = canvasId || 'default';
+  const { state, updateField, getFieldValue, isSaving, getCompletionPercentage } = useCanvasState(effectiveCanvasId);
 
   // Load canvas configuration
   useEffect(() => {
     const loadConfig = async () => {
       try {
-        const response = await axios.get(`${API}/canvas/config`);
+        let response;
+        if (canvasId) {
+          // Load specific canvas by ID
+          const canvasResponse = await axios.get(`${API}/canvases/${canvasId}`);
+          response = { data: canvasResponse.data.config };
+        } else {
+          // Load default config (legacy support)
+          response = await axios.get(`${API}/canvas/config`);
+        }
         setConfig(response.data);
         setLoading(false);
       } catch (err) {
@@ -31,7 +40,7 @@ export const CanvasEngine = () => {
       }
     };
     loadConfig();
-  }, []);
+  }, [canvasId]);
 
   if (loading) {
     return (
