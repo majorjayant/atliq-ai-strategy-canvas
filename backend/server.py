@@ -85,14 +85,66 @@ async def root():
 
 @api_router.post("/parse")
 async def parse_text(request: ParseRequest):
-    """Parse raw questionnaire text into structured JSON config."""
+    """Parse raw questionnaire text into structured JSON config, using learned rules."""
     try:
-        config = parse_questionnaire(request.raw_text)
+        # Load learned rules from DB
+        learned_rules = await db.parser_rules.find_one({"type": "learned"}, {"_id": 0})
+        config = parse_questionnaire(request.raw_text, learned_rules=learned_rules)
         config['clientName'] = request.client_name
         return {"success": True, "config": config}
     except Exception as e:
         logger.error(f"Parse error: {str(e)}")
         raise HTTPException(status_code=400, detail=f"Parsing failed: {str(e)}")
+
+
+class ParserFeedback(BaseModel):
+    canvas_id: str
+    corrections: List[Dict[str, Any]]
+
+
+@api_router.post("/parser/feedback")
+async def submit_parser_feedback(feedback: ParserFeedback):
+    """Self-learning: Store corrections to improve future parsing."""
+    try:
+        parser = StrategyCanvasParser()
+        learned = parser.generate_feedback(feedback.canvas_id, feedback.corrections)
+
+        # Merge with existing learned rules
+        existing = await db.parser_rules.find_one({"type": "learned"}, {"_id": 0})
+        if existing:
+            for key in ['component_overrides', 'icon_overrides']:
+                if key in learned and key in existing:
+                    existing[key].update(learned[key])
+                elif key in learned:
+                    existing[key] = learned[key]
+            await db.parser_rules.update_one(
+                {"type": "learned"},
+                {"$set": existing}
+            )
+        else:
+            learned['type'] = 'learned'
+            await db.parser_rules.insert_one(learned)
+
+        # Log the learning event
+        await db.parser_feedback_log.insert_one({
+            "canvas_id": feedback.canvas_id,
+            "corrections": feedback.corrections,
+            "learned": learned,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        })
+
+        logger.info(f"Parser learned from {len(feedback.corrections)} corrections for canvas {feedback.canvas_id}")
+        return {"success": True, "learned_rules": learned}
+    except Exception as e:
+        logger.error(f"Feedback error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to process feedback: {str(e)}")
+
+
+@api_router.get("/parser/rules")
+async def get_parser_rules():
+    """Get current learned parser rules."""
+    rules = await db.parser_rules.find_one({"type": "learned"}, {"_id": 0})
+    return rules or {"type": "learned", "component_overrides": {}, "icon_overrides": {}}
 
 @api_router.get("/canvases")
 async def list_canvases():
