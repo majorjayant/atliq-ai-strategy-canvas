@@ -4,7 +4,7 @@ import axios from 'axios';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-export const useCanvasState = (canvasId) => {
+export const useCanvasState = (canvasId, clientName = '') => {
   const [state, setState] = useState({});
   const [isSaving, setIsSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState(null);
@@ -31,7 +31,7 @@ export const useCanvasState = (canvasId) => {
     try {
       await axios.post(`${API}/canvas/save`, {
         canvas_id: canvasId,
-        client_name: 'Inditech × AtliQ AI Strategy Canvas',
+        client_name: clientName,
         answers: newState
       });
       setLastSaved(new Date());
@@ -40,18 +40,16 @@ export const useCanvasState = (canvasId) => {
     } finally {
       setIsSaving(false);
     }
-  }, [canvasId]);
+  }, [canvasId, clientName]);
 
   const updateField = useCallback((fieldId, value) => {
     const newState = { ...state, [fieldId]: value };
     setState(newState);
 
-    // Clear existing timeout
     if (saveTimeout) {
       clearTimeout(saveTimeout);
     }
 
-    // Set new timeout for auto-save (800ms debounce)
     const timeout = setTimeout(() => {
       saveState(newState);
     }, 800);
@@ -63,6 +61,7 @@ export const useCanvasState = (canvasId) => {
   }, [state]);
 
   const getCompletionPercentage = useCallback((totalQuestions) => {
+    if (totalQuestions === 0) return 0;
     const answered = Object.values(state).filter(v => {
       if (Array.isArray(v)) return v.length > 0;
       if (typeof v === 'string') return v.trim().length > 0;
