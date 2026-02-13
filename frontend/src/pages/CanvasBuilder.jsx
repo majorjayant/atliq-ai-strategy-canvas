@@ -111,10 +111,26 @@ export const CanvasBuilder = () => {
   const handleDeploy = async () => {
     setLoading(true);
     try {
-      // Save config to backend (simulating deployment)
-      await axios.post(`${API}/canvas/deploy`, generatedConfig);
-      setStep(3);
-      toast.success('Canvas deployed successfully!');
+      // Create new canvas in database
+      const response = await axios.post(`${API}/canvas/deploy`, generatedConfig);
+      
+      if (response.data.success) {
+        const newCanvasId = response.data.canvas_id;
+        setStep(3);
+        toast.success('Canvas deployed successfully!');
+        
+        // Redirect to the new canvas
+        setTimeout(() => {
+          window.location.href = `/canvas/${newCanvasId}`;
+        }, 2000);
+      }
+    } catch (error) {
+      console.error('Deploy error:', error);
+      toast.error('Deployment failed');
+    } finally {
+      setLoading(false);
+    }
+  };
       
       // Redirect after 2 seconds
       setTimeout(() => {
