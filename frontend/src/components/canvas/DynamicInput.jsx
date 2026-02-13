@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Textarea } from '@/components/ui/textarea';
 import { Check } from 'lucide-react';
 
@@ -45,14 +45,16 @@ export const DynamicInput = ({ question, value, onChange, readOnly = false }) =>
     onChange(question.id, newValue);
   };
 
+  const hasOptions = question.options && question.options.length > 0;
+
   // Read-only display
   if (readOnly) {
-    const type = question.componentType === 'radio-card' ? 'radio' : 'text';
+    const type = (question.componentType === 'radio-card' && hasOptions) ? 'radio' : 'text';
     return <ReadOnlyValue value={value} type={type} />;
   }
 
-  // Textarea component
-  if (question.componentType === 'textarea') {
+  // Textarea component (also fallback for radio/multi without options)
+  if (question.componentType === 'textarea' || !hasOptions) {
     return (
       <Textarea
         value={value || ''}
@@ -65,16 +67,16 @@ export const DynamicInput = ({ question, value, onChange, readOnly = false }) =>
     );
   }
 
-  // Radio Card (Single Select)
+  // Radio Card (Single Select) - only when options exist
   if (question.componentType === 'radio-card') {
     return (
       <div className="grid grid-cols-1 gap-3" data-testid={`radio-group-${question.id}`}>
-        {question.options && question.options.map((option, idx) => {
+        {question.options.map((option, idx) => {
           const optionValue = typeof option === 'string' ? option : option.value;
           const optionLabel = typeof option === 'string' ? option : option.label;
           const optionDesc = typeof option === 'object' ? option.description : null;
           const isActive = value === optionValue;
-          
+
           return (
             <div
               key={idx}
@@ -104,15 +106,15 @@ export const DynamicInput = ({ question, value, onChange, readOnly = false }) =>
     );
   }
 
-  // Multi-Select (Tag Chips)
+  // Multi-Select (Tag Chips) - only when options exist
   if (question.componentType === 'multi-select') {
     const selectedValues = Array.isArray(value) ? value : [];
-    
+
     return (
       <div className="flex flex-wrap gap-2" data-testid={`multi-select-${question.id}`}>
-        {question.options && question.options.map((option, idx) => {
+        {question.options.map((option, idx) => {
           const isSelected = selectedValues.includes(option);
-          
+
           return (
             <button
               key={idx}
@@ -135,14 +137,14 @@ export const DynamicInput = ({ question, value, onChange, readOnly = false }) =>
     );
   }
 
-  // Default fallback
+  // Default fallback - textarea
   return (
-    <input
-      type="text"
+    <Textarea
       value={value || ''}
       onChange={(e) => handleChange(e.target.value)}
       placeholder={question.placeholder}
-      className="input-canvas w-full"
+      className="textarea-canvas"
+      style={{ minHeight: '100px' }}
       data-testid={`input-${question.id}`}
     />
   );
