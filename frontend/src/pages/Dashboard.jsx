@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Eye, Trash2, Users, FileText, Calendar, TrendingUp, Search } from 'lucide-react';
+import { Plus, Eye, Trash2, Users, FileText, TrendingUp, Search, Circle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import {
@@ -27,6 +27,9 @@ export const Dashboard = () => {
 
   useEffect(() => {
     loadCanvases();
+    // Refresh every 30 seconds to update online status
+    const interval = setInterval(loadCanvases, 30000);
+    return () => clearInterval(interval);
   }, []);
 
   const loadCanvases = async () => {
@@ -57,14 +60,9 @@ export const Dashboard = () => {
     canvas.client_name?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const getResponseCount = (canvas) => {
-    return canvas.response_count || 0;
-  };
-
-  const getCompletionRate = (canvas) => {
-    if (!canvas.response_count) return 0;
-    return Math.round((canvas.completed_responses || 0) / canvas.response_count * 100);
-  };
+  const totalResponses = canvases.filter(c => c.has_response).length;
+  const totalQuestions = canvases.reduce((sum, c) => sum + (c.question_count || 0), 0);
+  const avgQuestions = canvases.length > 0 ? Math.round(totalQuestions / canvases.length) : 0;
 
   if (loading) {
     return (
@@ -125,10 +123,8 @@ export const Dashboard = () => {
                 <Users className="w-6 h-6 text-emerald-500" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Total Responses</p>
-                <p className="text-2xl font-bold">
-                  {canvases.reduce((sum, c) => sum + (c.response_count || 0), 0)}
-                </p>
+                <p className="text-sm text-muted-foreground">Completed</p>
+                <p className="text-2xl font-bold">{totalResponses}</p>
               </div>
             </div>
           </div>
@@ -140,11 +136,7 @@ export const Dashboard = () => {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Avg Questions</p>
-                <p className="text-2xl font-bold">
-                  {canvases.length > 0
-                    ? Math.round(canvases.reduce((sum, c) => sum + (c.question_count || 0), 0) / canvases.length)
-                    : 0}
-                </p>
+                <p className="text-2xl font-bold">{avgQuestions}</p>
               </div>
             </div>
           </div>
@@ -152,11 +144,11 @@ export const Dashboard = () => {
           <div className="canvas-card">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-lg bg-amber-500/10 flex items-center justify-center">
-                <Calendar className="w-6 h-6 text-amber-500" />
+                <Circle className="w-6 h-6 text-emerald-500 fill-emerald-500" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Active This Month</p>
-                <p className="text-2xl font-bold">{canvases.length}</p>
+                <p className="text-sm text-muted-foreground">Active Now</p>
+                <p className="text-2xl font-bold">{canvases.filter(c => c.is_online).length}</p>
               </div>
             </div>
           </div>
@@ -164,14 +156,14 @@ export const Dashboard = () => {
 
         {/* Search Bar */}
         <div className="mb-6">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+          <div className="relative max-w-md">
+            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-muted-foreground" />
             <input
               type="text"
               placeholder="Search canvases by client name..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="input-canvas w-full pl-10"
+              className="w-full pl-12 pr-4 py-3 bg-secondary/50 border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all"
               data-testid="search-input"
             />
           </div>
@@ -206,9 +198,23 @@ export const Dashboard = () => {
                       <h3 className="text-xl font-bold" data-testid={`canvas-name-${canvas.id}`}>
                         {canvas.client_name}
                       </h3>
-                      {canvas.is_active && (
-                        <span className="px-2 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-500">
-                          Active
+                      
+                      {/* Online Status */}
+                      {canvas.is_online ? (
+                        <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-emerald-500/10">
+                          <span className="relative flex h-2 w-2">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                          </span>
+                          <span className="text-xs font-medium text-emerald-500">Online</span>
+                        </div>
+                      ) : canvas.has_response ? (
+                        <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-500/10 text-blue-500">
+                          Completed
+                        </span>
+                      ) : (
+                        <span className="px-2 py-1 rounded-full text-xs font-medium bg-muted text-muted-foreground">
+                          Pending
                         </span>
                       )}
                     </div>
@@ -218,6 +224,10 @@ export const Dashboard = () => {
                         day: 'numeric',
                         year: 'numeric'
                       })}
+                      {canvas.last_activity && ` • Last activity ${new Date(canvas.last_activity).toLocaleTimeString('en-US', {
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      })}`}
                     </p>
 
                     {/* Stats */}
@@ -228,17 +238,11 @@ export const Dashboard = () => {
                           {canvas.section_count || 0} phases, {canvas.question_count || 0} questions
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Users className="w-4 h-4 text-muted-foreground" />
-                        <span className="text-muted-foreground">
-                          {getResponseCount(canvas)} responses
-                        </span>
-                      </div>
-                      {getResponseCount(canvas) > 0 && (
+                      {canvas.completion_percentage > 0 && (
                         <div className="flex items-center gap-2">
                           <TrendingUp className="w-4 h-4 text-muted-foreground" />
                           <span className="text-muted-foreground">
-                            {getCompletionRate(canvas)}% completion
+                            {canvas.completion_percentage}% complete
                           </span>
                         </div>
                       )}
@@ -254,14 +258,6 @@ export const Dashboard = () => {
                     >
                       <Eye className="w-4 h-4 mr-2" />
                       View Canvas
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => navigate(`/canvas/${canvas.id}/responses`)}
-                      data-testid={`view-responses-btn-${canvas.id}`}
-                    >
-                      <Users className="w-4 h-4 mr-2" />
-                      Responses ({getResponseCount(canvas)})
                     </Button>
                     <Button
                       variant="outline"
