@@ -10,7 +10,7 @@ from typing import List, Dict, Any, Optional
 import uuid
 from datetime import datetime, timezone
 import json
-from parser import parse_questionnaire
+from parser import parse_questionnaire, StrategyCanvasParser
 
 
 ROOT_DIR = Path(__file__).parent
