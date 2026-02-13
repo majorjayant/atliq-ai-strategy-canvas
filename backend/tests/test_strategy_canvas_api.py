@@ -460,6 +460,46 @@ class TestExistingCanvasData:
         # Verify at least some questions have answers
         assert "q1" in answers or "q3" in answers or "q4" in answers
         print(f"✓ Existing canvas has {len(answers)} saved answers")
+    
+    def test_existing_canvas_questions_have_correct_component_types(self):
+        """Test all 20 questions have appropriate componentType based on options"""
+        canvas_id = "5b615e65-a2c8-406e-bf74-1ed92ffe9958"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        assert response.status_code == 200
+        data = response.json()
+        
+        questions = []
+        for section in data["config"]["sections"]:
+            questions.extend(section["questions"])
+        
+        assert len(questions) == 20, f"Expected 20 questions, got {len(questions)}"
+        
+        textarea_count = 0
+        radio_count = 0
+        
+        for q in questions:
+            comp_type = q.get("componentType")
+            has_options = q.get("options") and len(q["options"]) > 0
+            
+            if has_options:
+                # Questions with options should have radio-card or multi-select
+                assert comp_type in ["radio-card", "multi-select"], \
+                    f"Question {q['id']} has options but componentType is {comp_type}"
+                radio_count += 1
+            else:
+                # Questions without options should be textarea
+                assert comp_type == "textarea", \
+                    f"Question {q['id']} has no options but componentType is {comp_type}"
+                textarea_count += 1
+        
+        print(f"✓ All 20 questions have correct componentType: {textarea_count} textarea, {radio_count} radio-card")
+        
+        # Specific check for Q10 which should have options
+        q10 = next((q for q in questions if q["id"] == "q10"), None)
+        assert q10 is not None, "Q10 not found"
+        assert q10["componentType"] == "radio-card", f"Q10 should be radio-card, got {q10['componentType']}"
+        assert "options" in q10 and len(q10["options"]) > 0, "Q10 should have options"
+        print("✓ Q10 (Truth Protocol) correctly has radio-card with options")
 
 
 if __name__ == "__main__":
