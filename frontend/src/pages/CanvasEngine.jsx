@@ -3,11 +3,13 @@ import { useParams } from 'react-router-dom';
 import axios from 'axios';
 import { AppHeader } from '@/components/AppHeader';
 import { CanvasFooter } from '@/components/CanvasFooter';
-import { ProgressBar } from '@/components/canvas/ProgressBar';
 import { SectionHeader } from '@/components/canvas/SectionHeader';
 import { QuestionCard } from '@/components/canvas/QuestionCard';
 import { useCanvasState } from '@/hooks/useCanvasState';
-import { Zap, Sparkles } from 'lucide-react';
+import { Zap, Sparkles, Users, Check, Loader2, Eye, Pencil } from 'lucide-react';
+import { Progress } from '@/components/ui/progress';
+import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -18,33 +20,29 @@ export const CanvasEngine = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [existingResponse, setExistingResponse] = useState(null);
-  const [viewMode, setViewMode] = useState('edit'); // 'edit' or 'view'
-  
+  const [viewMode, setViewMode] = useState('edit');
+  const [clientName, setClientName] = useState('');
+
   const effectiveCanvasId = canvasId || 'default';
-  const { state, updateField, getFieldValue, isSaving, getCompletionPercentage } = useCanvasState(effectiveCanvasId);
+  const { state, updateField, getFieldValue, isSaving, getCompletionPercentage } = useCanvasState(effectiveCanvasId, clientName);
 
   // Track online status
   useEffect(() => {
     if (!canvasId) return;
 
-    const updateOnlineStatus = async () => {
+    const markOnline = async () => {
       try {
         await axios.post(`${API}/canvases/${canvasId}/online`);
-      } catch (error) {
-        console.error('Failed to update online status:', error);
+      } catch (err) {
+        console.error('Failed to update online status:', err);
       }
     };
 
-    // Update immediately
-    updateOnlineStatus();
+    markOnline();
+    const interval = setInterval(markOnline, 10000);
 
-    // Update every 10 seconds
-    const interval = setInterval(updateOnlineStatus, 10000);
-
-    // Cleanup on unmount
     return () => {
       clearInterval(interval);
-      // Mark as offline
       axios.post(`${API}/canvases/${canvasId}/offline`).catch(() => {});
     };
   }, [canvasId]);
@@ -57,7 +55,8 @@ export const CanvasEngine = () => {
         if (canvasId) {
           const canvasResponse = await axios.get(`${API}/canvases/${canvasId}`);
           response = { data: canvasResponse.data.config };
-          
+          setClientName(canvasResponse.data.client_name || '');
+
           // Load existing response if any
           const stateResponse = await axios.get(`${API}/canvas/${canvasId}`);
           if (stateResponse.data.answers && Object.keys(stateResponse.data.answers).length > 0) {
@@ -100,7 +99,17 @@ export const CanvasEngine = () => {
   }
 
   const totalQuestions = config.sections.reduce((sum, section) => sum + section.questions.length, 0);
-  const completionPercentage = getCompletionPercentage(totalQuestions);
+  const completionPercentage = viewMode === 'view' && existingResponse
+    ? (() => {
+        const answered = Object.values(existingResponse).filter(v => {
+          if (Array.isArray(v)) return v.length > 0;
+          if (typeof v === 'string') return v.trim().length > 0;
+          return v !== null && v !== undefined;
+        }).length;
+        return totalQuestions > 0 ? Math.round((answered / totalQuestions) * 100) : 0;
+      })()
+    : getCompletionPercentage(totalQuestions);
+
   const displayValue = (questionId) => {
     if (viewMode === 'view' && existingResponse) {
       return existingResponse[questionId] || '';
@@ -109,61 +118,102 @@ export const CanvasEngine = () => {
   };
   const isReadOnly = viewMode === 'view';
 
+  const displayName = config.clientName || clientName || 'Strategy Canvas';
+  const nameParts = displayName.includes('×') ? displayName.split('×') : displayName.includes('x') ? displayName.split(/\bx\b/i) : [displayName];
+
   return (
     <div className="min-h-screen" data-testid="canvas-engine">
       <AppHeader showBackToDashboard={!!canvasId} />
-      
-      <ProgressBar 
-        percentage={completionPercentage} 
-        isSaving={isSaving}
-        onlineCount={1}
-      />
-      
+
+      {/* Inline Progress Bar - below header */}
+      <div className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border" data-testid="progress-bar">
+        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-4 flex-1">
+            <span className="text-sm text-muted-foreground font-medium">Progress</span>
+            <div className="flex-1 max-w-xs">
+              <Progress value={completionPercentage} className="h-1" data-testid="progress-bar-fill" />
+            </div>
+            <span className="text-sm font-semibold text-foreground" data-testid="progress-percentage">{completionPercentage}%</span>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2" data-testid="online-indicator">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              <Users className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">online</span>
+            </div>
+
+            <div className="flex items-center gap-2" data-testid="save-status">
+              {isSaving ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                  <span className="text-sm text-muted-foreground">Saving...</span>
+                </>
+              ) : (
+                <>
+                  <Check className="w-4 h-4 text-emerald-500" />
+                  <span className="text-sm text-emerald-500">Saved</span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Hero Section */}
       <div className="max-w-4xl mx-auto px-4 md:px-8 pt-16 pb-12" data-testid="hero-section">
         <div className="text-center">
-          {/* Main Title */}
           <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight" data-testid="hero-title">
-            <span className="text-foreground">{config.clientName.split('×')[0].trim()}</span>
-            <span className="text-foreground/60"> × </span>
-            <span className="text-gradient">AtliQ AI Strategy Canvas</span>
+            <span className="text-foreground">{nameParts[0].trim()}</span>
+            {nameParts.length > 1 && (
+              <>
+                <span className="text-foreground/60"> × </span>
+                <span className="text-gradient">{nameParts.slice(1).join('×').trim()}</span>
+              </>
+            )}
+            {nameParts.length === 1 && (
+              <>
+                <br />
+                <span className="text-gradient">AI Strategy Canvas</span>
+              </>
+            )}
           </h1>
-          
-          {/* Subtitle */}
+
           <div className="flex items-center justify-center gap-2 mt-6">
             <Sparkles className="w-5 h-5 text-primary" />
-            <p className="text-lg text-muted-foreground">
-              {totalQuestions} strategic questions across {config.sections.length} phases — a collaborative onboarding experience to define, align and accelerate our AI partnership
+            <p className="text-base md:text-lg text-muted-foreground">
+              {totalQuestions} strategic questions across {config.sections.length} phases
             </p>
           </div>
-          
+
           {/* View/Edit Toggle */}
           {existingResponse && (
-            <div className="mt-8 flex items-center justify-center gap-3">
-              <button
+            <div className="mt-8 flex items-center justify-center gap-3" data-testid="view-edit-toggle">
+              <Button
                 onClick={() => setViewMode('view')}
-                className={`px-6 py-3 rounded-lg font-semibold transition-all ${
-                  viewMode === 'view'
-                    ? 'bg-primary text-primary-foreground shadow-lg'
-                    : 'bg-secondary text-secondary-foreground hover:bg-secondary/80'
-                }`}
+                variant={viewMode === 'view' ? 'default' : 'outline'}
+                size="lg"
+                data-testid="view-mode-btn"
               >
+                <Eye className="w-4 h-4 mr-2" />
                 View Response
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => setViewMode('edit')}
-                className={`px-6 py-3 rounded-lg font-semibold transition-all ${
-                  viewMode === 'edit'
-                    ? 'bg-primary text-primary-foreground shadow-lg'
-                    : 'bg-secondary text-secondary-foreground hover:bg-secondary/80'
-                }`}
+                variant={viewMode === 'edit' ? 'default' : 'outline'}
+                size="lg"
+                data-testid="edit-mode-btn"
               >
+                <Pencil className="w-4 h-4 mr-2" />
                 Edit Response
-              </button>
+              </Button>
             </div>
           )}
         </div>
-        
+
         <div className="mt-10 h-px bg-gradient-to-r from-transparent via-border to-transparent"></div>
       </div>
 
@@ -175,7 +225,7 @@ export const CanvasEngine = () => {
           green: 'linear-gradient(90deg, rgba(34, 197, 94, 0.15) 0%, transparent 100%)',
           amber: 'linear-gradient(90deg, rgba(251, 191, 36, 0.15) 0%, transparent 100%)'
         };
-        
+
         return (
           <React.Fragment key={section.id}>
             {sectionIdx > 0 && (
@@ -183,18 +233,18 @@ export const CanvasEngine = () => {
                 <div className="h-px bg-gradient-to-r from-transparent via-border to-transparent"></div>
               </div>
             )}
-            
-            <section 
+
+            <section
               className="canvas-section"
               style={{ background: gradientMap[section.color] }}
               data-testid={`section-${section.id}`}
             >
               <div className="max-w-4xl mx-auto">
                 <SectionHeader section={section} />
-                
+
                 <div className="mt-10">
                   {section.questions.map((question) => (
-                    <div key={question.id} className={`canvas-card ${isReadOnly ? 'opacity-90' : ''}`} data-testid={`question-card-${question.id}`}>
+                    <div key={question.id} className="canvas-card" data-testid={`question-card-${question.id}`}>
                       <QuestionCard
                         question={question}
                         value={displayValue(question.id)}
@@ -221,8 +271,8 @@ export const CanvasEngine = () => {
             <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-3">
               Strategic Snapshot
             </h2>
-            <p className="text-lg text-muted-foreground">
-              Live summary of your {config.clientName}
+            <p className="text-base md:text-lg text-muted-foreground">
+              Live summary of your {displayName}
             </p>
           </div>
 
@@ -231,10 +281,10 @@ export const CanvasEngine = () => {
               section.questions.map((question) => {
                 const value = displayValue(question.id);
                 if (!value || (Array.isArray(value) && value.length === 0)) return null;
-                
+
                 return (
-                  <div 
-                    key={question.id} 
+                  <div
+                    key={question.id}
                     className="bg-card/50 backdrop-blur-sm border border-border/50 rounded-lg p-5 hover:border-primary/30 transition-all"
                     data-testid={`snapshot-${question.id}`}
                   >
@@ -250,7 +300,7 @@ export const CanvasEngine = () => {
             ))}
           </div>
 
-          {Object.keys(state).length === 0 && (
+          {Object.keys(state).length === 0 && !existingResponse && (
             <div className="text-center py-12">
               <p className="text-muted-foreground">Start answering questions to see your strategic snapshot</p>
             </div>
@@ -259,8 +309,8 @@ export const CanvasEngine = () => {
       </section>
 
       {/* Footer */}
-      <CanvasFooter 
-        clientName={config.clientName.split('×')[0].trim()} 
+      <CanvasFooter
+        clientName={nameParts[0].trim()}
         totalQuestions={totalQuestions}
         totalPhases={config.sections.length}
       />
