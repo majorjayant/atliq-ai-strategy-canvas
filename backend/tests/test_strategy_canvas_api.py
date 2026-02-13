@@ -325,6 +325,94 @@ class TestStatusEndpoints:
         print(f"✓ Get status checks: {len(data)} found")
 
 
+class TestParserSelfLearning:
+    """Tests for parser self-learning endpoints"""
+    
+    def test_get_parser_rules(self):
+        """Test GET /api/parser/rules returns learned rules"""
+        response = requests.get(f"{BASE_URL}/api/parser/rules")
+        assert response.status_code == 200
+        data = response.json()
+        assert "type" in data
+        assert data["type"] == "learned"
+        assert "component_overrides" in data
+        assert "icon_overrides" in data
+        print("✓ Get parser rules endpoint working")
+    
+    def test_submit_parser_feedback(self):
+        """Test POST /api/parser/feedback accepts corrections"""
+        feedback = {
+            "canvas_id": "test-feedback-canvas",
+            "corrections": [
+                {
+                    "question_id": "q5",
+                    "field": "componentType",
+                    "old": "radio-card",
+                    "new": "textarea",
+                    "label": "monetization strategy"
+                }
+            ]
+        }
+        response = requests.post(f"{BASE_URL}/api/parser/feedback", json=feedback)
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] == True
+        assert "learned_rules" in data
+        print("✓ Parser feedback endpoint working")
+    
+    def test_parser_assigns_textarea_for_no_options(self):
+        """Test parser assigns textarea when no options present"""
+        sample_text = """Phase 1: Test Phase
+Context: Testing parser behavior.
+
+1. Open Question: What is your strategy?
+
+Reasoning: This is an open-ended question with no options.
+"""
+        response = requests.post(f"{BASE_URL}/api/parse", json={
+            "raw_text": sample_text,
+            "client_name": "TEST_Parser_NoOptions"
+        })
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] == True
+        
+        questions = data["config"]["sections"][0]["questions"]
+        assert len(questions) == 1
+        assert questions[0]["componentType"] == "textarea"
+        assert "options" not in questions[0] or len(questions[0].get("options", [])) == 0
+        print("✓ Parser assigns textarea for questions without options")
+    
+    def test_parser_assigns_radio_for_options(self):
+        """Test parser assigns radio-card when options are present"""
+        sample_text = """Phase 1: Test Phase
+Context: Testing parser behavior.
+
+1. Choice Question: Which option do you prefer?
+
+Options:
+- Option A
+- Option B
+- Option C
+
+Reasoning: This has explicit options.
+"""
+        response = requests.post(f"{BASE_URL}/api/parse", json={
+            "raw_text": sample_text,
+            "client_name": "TEST_Parser_WithOptions"
+        })
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] == True
+        
+        questions = data["config"]["sections"][0]["questions"]
+        assert len(questions) == 1
+        assert questions[0]["componentType"] == "radio-card"
+        assert "options" in questions[0]
+        assert len(questions[0]["options"]) == 3
+        print("✓ Parser assigns radio-card for questions with options")
+
+
 class TestExistingCanvasData:
     """Tests specific to the existing canvas data"""
     
