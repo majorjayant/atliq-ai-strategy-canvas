@@ -236,6 +236,35 @@ async def deploy_canvas(config: Dict[str, Any]):
         logger.error(f"Deploy error: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to deploy canvas: {str(e)}")
 
+@api_router.post("/canvases/{canvas_id}/online")
+async def mark_canvas_online(canvas_id: str):
+    """Mark canvas as online (user is actively viewing)."""
+    try:
+        await db.canvases.update_one(
+            {"id": canvas_id},
+            {"$set": {
+                "is_online": True,
+                "last_activity": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+        return {"success": True}
+    except Exception as e:
+        logger.error(f"Mark online error: {str(e)}")
+        return {"success": False}
+
+@api_router.post("/canvases/{canvas_id}/offline")
+async def mark_canvas_offline(canvas_id: str):
+    """Mark canvas as offline (user left)."""
+    try:
+        await db.canvases.update_one(
+            {"id": canvas_id},
+            {"$set": {"is_online": False}}
+        )
+        return {"success": True}
+    except Exception as e:
+        logger.error(f"Mark offline error: {str(e)}")
+        return {"success": False}
+
 @api_router.post("/canvas/save", response_model=CanvasState)
 async def save_canvas_state(state: CanvasStateCreate):
     """Save canvas state to database."""
