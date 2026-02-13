@@ -111,6 +111,8 @@ export const CanvasEngine = () => {
 
   return (
     <div className="min-h-screen" data-testid="canvas-engine">
+      <AppHeader showBackToDashboard={!!canvasId} />
+      
       <ProgressBar 
         percentage={completionPercentage} 
         isSaving={isSaving}
@@ -118,33 +120,31 @@ export const CanvasEngine = () => {
       />
       
       {/* Hero Section */}
-      <div className="max-w-4xl mx-auto px-4 md:px-8 pt-20 pb-12" data-testid="hero-section">
+      <div className="max-w-4xl mx-auto px-4 md:px-8 pt-16 pb-12" data-testid="hero-section">
         <div className="text-center">
-          <div className="mb-6">
-            <img 
-              src="https://www.atliq.ai/images/atliq-logo.png" 
-              alt="AtliQ Logo" 
-              className="h-10 mx-auto opacity-80"
-              onError={(e) => {
-                e.target.style.display = 'none';
-              }}
-            />
-          </div>
-          <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight" data-testid="hero-title">
-            {config.clientName}
+          {/* Main Title */}
+          <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight" data-testid="hero-title">
+            <span className="text-foreground\">{config.clientName.split('×')[0].trim()}</span>
+            <span className="text-foreground/60\"> × </span>
+            <span className="text-gradient\">AtliQ AI Strategy Canvas</span>
           </h1>
-          <p className="text-xl md:text-2xl mt-4 text-gradient font-semibold" data-testid="hero-subtitle">
-            Collaborative Strategy Workshop
-          </p>
+          
+          {/* Subtitle */}
+          <div className=\"flex items-center justify-center gap-2 mt-6\">
+            <Sparkles className=\"w-5 h-5 text-primary\" />
+            <p className=\"text-lg text-muted-foreground\">
+              {totalQuestions} strategic questions across {config.sections.length} phases — a collaborative onboarding experience to define, align and accelerate our AI partnership
+            </p>
+          </div>
           
           {/* View/Edit Toggle */}
           {existingResponse && (
-            <div className="mt-6 flex items-center justify-center gap-3">
+            <div className="mt-8 flex items-center justify-center gap-3">
               <button
                 onClick={() => setViewMode('view')}
-                className={`px-4 py-2 rounded-lg font-medium transition-all ${
+                className={`px-6 py-3 rounded-lg font-semibold transition-all ${
                   viewMode === 'view'
-                    ? 'bg-primary text-primary-foreground'
+                    ? 'bg-primary text-primary-foreground shadow-lg'
                     : 'bg-secondary text-secondary-foreground hover:bg-secondary/80'
                 }`}
               >
@@ -152,9 +152,9 @@ export const CanvasEngine = () => {
               </button>
               <button
                 onClick={() => setViewMode('edit')}
-                className={`px-4 py-2 rounded-lg font-medium transition-all ${
+                className={`px-6 py-3 rounded-lg font-semibold transition-all ${
                   viewMode === 'edit'
-                    ? 'bg-primary text-primary-foreground'
+                    ? 'bg-primary text-primary-foreground shadow-lg'
                     : 'bg-secondary text-secondary-foreground hover:bg-secondary/80'
                 }`}
               >
@@ -164,7 +164,7 @@ export const CanvasEngine = () => {
           )}
         </div>
         
-        <div className="mt-8 h-px bg-gradient-to-r from-transparent via-border to-transparent"></div>
+        <div className="mt-10 h-px bg-gradient-to-r from-transparent via-border to-transparent"></div>
       </div>
 
       {/* Sections */}
