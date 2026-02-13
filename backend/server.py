@@ -117,6 +117,8 @@ async def submit_parser_feedback(feedback: ParserFeedback):
                     existing[key].update(learned[key])
                 elif key in learned:
                     existing[key] = learned[key]
+            # Remove _id if it somehow got included
+            existing.pop('_id', None)
             await db.parser_rules.update_one(
                 {"type": "learned"},
                 {"$set": existing}
@@ -125,10 +127,11 @@ async def submit_parser_feedback(feedback: ParserFeedback):
             learned['type'] = 'learned'
             await db.parser_rules.insert_one(learned)
 
-        # Log the learning event
+        # Log the learning event - convert corrections to JSON-safe format
+        corrections_safe = [dict(c) for c in feedback.corrections]
         await db.parser_feedback_log.insert_one({
             "canvas_id": feedback.canvas_id,
-            "corrections": feedback.corrections,
+            "corrections": corrections_safe,
             "learned": learned,
             "timestamp": datetime.now(timezone.utc).isoformat(),
         })
