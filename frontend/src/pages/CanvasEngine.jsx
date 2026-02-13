@@ -6,7 +6,7 @@ import { CanvasFooter } from '@/components/CanvasFooter';
 import { SectionHeader } from '@/components/canvas/SectionHeader';
 import { QuestionCard } from '@/components/canvas/QuestionCard';
 import { useCanvasState } from '@/hooks/useCanvasState';
-import { Zap, Sparkles, Users, Check, Loader2, Eye, Pencil } from 'lucide-react';
+import { Zap, Sparkles, Users, Check, Loader2, Eye, Pencil, Link2 } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
