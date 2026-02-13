@@ -266,6 +266,15 @@ export const Dashboard = () => {
                   <div className="flex items-center gap-2">
                     <Button
                       variant="outline"
+                      size="icon"
+                      onClick={() => copyShareLink(canvas.id)}
+                      data-testid={`copy-link-btn-${canvas.id}`}
+                      title="Copy shareable link"
+                    >
+                      {copiedId === canvas.id ? <Check className="w-4 h-4 text-emerald-500" /> : <Link2 className="w-4 h-4" />}
+                    </Button>
+                    <Button
+                      variant="outline"
                       onClick={() => navigate(`/canvas/${canvas.id}`)}
                       data-testid={`view-canvas-btn-${canvas.id}`}
                     >
