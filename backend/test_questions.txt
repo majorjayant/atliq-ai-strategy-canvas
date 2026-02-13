@@ -1,0 +1,35 @@
+Phase 1: Product Vision
+Context: Understanding your product strategy and market position.
+
+1. Product Mission: What problem does your product solve and for whom?
+
+Reasoning: This helps align all features with core value proposition.
+
+2. Target Audience: Who are your primary and secondary customer segments?
+
+Reasoning: Understanding audience helps prioritize features and messaging.
+
+Phase 2: Feature Planning
+Context: Defining what to build in the next release.
+
+3. Core Features: What are the must-have features for your MVP?
+
+Options:
+- User Authentication
+- Dashboard Analytics
+- Payment Integration
+- Social Sharing
+- Mobile App
+
+Reasoning: Identifying core features prevents scope creep.
+
+4. Success Metrics: How will you measure product success?
+
+Options:
+- Daily Active Users
+- Revenue Growth
+- Customer Satisfaction Score
+- Conversion Rate
+- Retention Rate
+
+Reasoning: Clear metrics enable data-driven decisions.
