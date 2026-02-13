@@ -211,33 +211,37 @@ export const CanvasEngine = () => {
       })}
 
       {/* Strategic Snapshot */}
-      <section className="canvas-section" data-testid="strategic-snapshot">
+      <section className="canvas-section bg-gradient-to-b from-background to-secondary/20" data-testid="strategic-snapshot">
         <div className="max-w-4xl mx-auto">
-          <div className="animate-fade-up mb-10">
-            <div className="section-badge-blue">
-              <Zap className="w-4 h-4" />
-              <span className="text-xs font-semibold uppercase tracking-wider">Strategic Snapshot</span>
+          <div className="text-center mb-12">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 mb-4">
+              <Zap className="w-4 h-4 text-primary" />
+              <span className="text-sm font-semibold text-primary uppercase tracking-wider">Auto-Generated</span>
             </div>
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tight mt-4">
-              Your Response Summary
+            <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-3">
+              Strategic Snapshot
             </h2>
-            <p className="text-lg text-muted-foreground mt-2">
-              A real-time overview of your strategic inputs
+            <p className="text-lg text-muted-foreground">
+              Live summary of your {config.clientName}
             </p>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-6">
+          <div className="grid md:grid-cols-2 gap-4">
             {config.sections.map((section) => (
               section.questions.map((question) => {
-                const value = getFieldValue(question.id);
+                const value = displayValue(question.id);
                 if (!value || (Array.isArray(value) && value.length === 0)) return null;
                 
                 return (
-                  <div key={question.id} className="snapshot-card" data-testid={`snapshot-${question.id}`}>
-                    <p className="text-xs uppercase tracking-widest text-muted-foreground mb-2 font-medium">
-                      {question.id.toUpperCase()} · {question.label}
+                  <div 
+                    key={question.id} 
+                    className="bg-card/50 backdrop-blur-sm border border-border/50 rounded-lg p-5 hover:border-primary/30 transition-all"
+                    data-testid={`snapshot-${question.id}`}
+                  >
+                    <p className="text-xs uppercase tracking-widest text-muted-foreground mb-2 font-semibold">
+                      {question.label}
                     </p>
-                    <p className="text-sm text-foreground">
+                    <p className="text-sm text-foreground/90 leading-relaxed">
                       {Array.isArray(value) ? value.join(', ') : value}
                     </p>
                   </div>
@@ -245,16 +249,21 @@ export const CanvasEngine = () => {
               })
             ))}
           </div>
+
+          {Object.keys(state).length === 0 && (
+            <div className="text-center py-12">
+              <p className="text-muted-foreground">Start answering questions to see your strategic snapshot</p>
+            </div>
+          )}
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-border py-8" data-testid="footer">
-        <div className="max-w-4xl mx-auto px-4 md:px-8 text-center text-sm text-muted-foreground">
-          <p>Powered by AtliQ Strategy Canvas Engine v2.0</p>
-          <p className="mt-2">Auto-saving enabled · {totalQuestions} questions · {completionPercentage}% complete</p>
-        </div>
-      </footer>
+      <CanvasFooter 
+        clientName={config.clientName.split('×')[0].trim()} 
+        totalQuestions={totalQuestions}
+        totalPhases={config.sections.length}
+      />
     </div>
   );
 };
