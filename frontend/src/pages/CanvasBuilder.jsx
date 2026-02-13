@@ -131,21 +131,6 @@ export const CanvasBuilder = () => {
       setLoading(false);
     }
   };
-      
-      // Redirect after 2 seconds
-      setTimeout(() => {
-        window.location.href = '/canvas';
-      }, 2000);
-    } catch (error) {
-      console.error('Deploy error:', error);
-      toast.error('Deployment failed. Redirecting anyway...');
-      setTimeout(() => {
-        window.location.href = '/canvas';
-      }, 1500);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <div className="min-h-screen bg-background" data-testid="canvas-builder">
