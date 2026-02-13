@@ -275,6 +275,11 @@ async def save_canvas_state(state: CanvasStateCreate):
             {"_id": 0}
         )
         
+        # Calculate completion percentage
+        total_questions = len(state.answers)
+        answered = sum(1 for v in state.answers.values() if v and (not isinstance(v, list) or len(v) > 0))
+        completion_pct = round((answered / total_questions * 100)) if total_questions > 0 else 0
+        
         if existing:
             # Update existing
             update_data = {
@@ -300,6 +305,16 @@ async def save_canvas_state(state: CanvasStateCreate):
             doc['updated_at'] = doc['updated_at'].isoformat()
             await db.canvas_states.insert_one(doc)
             result = state_obj.model_dump()
+        
+        # Update canvas with completion status
+        await db.canvases.update_one(
+            {"id": state.canvas_id},
+            {"$set": {
+                "has_response": True,
+                "completion_percentage": completion_pct,
+                "last_activity": datetime.now(timezone.utc).isoformat()
+            }}
+        )
         
         # Convert ISO string back to datetime for response
         if isinstance(result['updated_at'], str):
