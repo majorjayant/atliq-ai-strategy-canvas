@@ -726,5 +726,285 @@ Reasoning: Understanding drop-off.
         print("✓ Parser detects dropdown from 'primary reason' + options")
 
 
+class TestWellnessEmpoweredCanvas:
+    """Tests for Wellness Empowered canvas component types"""
+    
+    def test_wellness_canvas_exists_with_correct_structure(self):
+        """Test Wellness Empowered canvas has correct structure"""
+        canvas_id = "6e592e45-1475-4dbf-9bef-4cfec537d990"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        assert response.status_code == 200
+        data = response.json()
+        
+        assert data["id"] == canvas_id
+        assert "Wellness Empowered" in data["client_name"]
+        assert data["section_count"] == 4
+        assert data["question_count"] == 10
+        print(f"✓ Wellness Empowered canvas found: {data['client_name']}")
+    
+    def test_wellness_q1_radio_card_4_options(self):
+        """Test Q1 (Wellness Philosophy) is radio-card with 4 options"""
+        canvas_id = "6e592e45-1475-4dbf-9bef-4cfec537d990"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q1 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q1")
+        assert q1["componentType"] == "radio-card"
+        assert "options" in q1
+        assert len(q1["options"]) == 4
+        print(f"✓ Q1 Wellness Philosophy is radio-card with {len(q1['options'])} options")
+    
+    def test_wellness_q2_date_range(self):
+        """Test Q2 (User Persona Lifecycle) is date-range"""
+        canvas_id = "6e592e45-1475-4dbf-9bef-4cfec537d990"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q2 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q2")
+        assert q2["componentType"] == "date-range"
+        print("✓ Q2 User Persona Lifecycle is date-range")
+    
+    def test_wellness_q5_tagify(self):
+        """Test Q5 (Risk Mitigation) is tagify"""
+        canvas_id = "6e592e45-1475-4dbf-9bef-4cfec537d990"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q5 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q5")
+        assert q5["componentType"] == "tagify"
+        print("✓ Q5 Risk Mitigation is tagify")
+    
+    def test_wellness_q7_dropdown(self):
+        """Test Q7 (Demographic Nuance) is dropdown"""
+        canvas_id = "6e592e45-1475-4dbf-9bef-4cfec537d990"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q7 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q7")
+        assert q7["componentType"] == "dropdown"
+        assert "options" in q7
+        print(f"✓ Q7 Demographic Nuance is dropdown with {len(q7['options'])} options")
+    
+    def test_wellness_q9_slider_sensitivity(self):
+        """Test Q9 (Privacy Tiering) is slider with sensitivity config"""
+        canvas_id = "6e592e45-1475-4dbf-9bef-4cfec537d990"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q9 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q9")
+        assert q9["componentType"] == "slider"
+        assert "sliderConfig" in q9
+        cfg = q9["sliderConfig"]
+        assert cfg["min"] == 1
+        assert cfg["max"] == 5
+        assert cfg["step"] == 1
+        # Check labels
+        assert "labels" in cfg
+        assert cfg["labels"].get("1") == "Conservative"
+        assert cfg["labels"].get("5") == "Aggressive"
+        print(f"✓ Q9 Privacy Tiering is slider with sensitivity labels: {cfg}")
+
+
+class TestSeabridgeSustainabilityCanvas:
+    """Tests for Seabridge Sustainability canvas component types"""
+    
+    def test_seabridge_canvas_exists_with_correct_structure(self):
+        """Test Seabridge Sustainability canvas has correct structure"""
+        canvas_id = "d6537bfc-dc09-46c4-8436-8c4a6ad2ce15"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        assert response.status_code == 200
+        data = response.json()
+        
+        assert data["id"] == canvas_id
+        assert "Seabridge Sustainability" in data["client_name"]
+        assert data["section_count"] == 2
+        assert data["question_count"] == 10
+        print(f"✓ Seabridge Sustainability canvas found: {data['client_name']}")
+    
+    def test_seabridge_q1_date_range(self):
+        """Test Q1 (Regulatory Horizon) is date-range"""
+        canvas_id = "d6537bfc-dc09-46c4-8436-8c4a6ad2ce15"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q1 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q1")
+        assert q1["componentType"] == "date-range"
+        print("✓ Q1 Regulatory Horizon is date-range")
+    
+    def test_seabridge_q2_radio_card_5_options(self):
+        """Test Q2 (Fleet Composition) is radio-card with 5 options"""
+        canvas_id = "d6537bfc-dc09-46c4-8436-8c4a6ad2ce15"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q2 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q2")
+        assert q2["componentType"] == "radio-card"
+        assert "options" in q2
+        assert len(q2["options"]) == 5
+        print(f"✓ Q2 Fleet Composition is radio-card with 5 options: {q2['options']}")
+    
+    def test_seabridge_q5_slider_dollar(self):
+        """Test Q5 (Carbon Price Exposure) is slider with dollar unit"""
+        canvas_id = "d6537bfc-dc09-46c4-8436-8c4a6ad2ce15"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q5 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q5")
+        assert q5["componentType"] == "slider"
+        assert "sliderConfig" in q5
+        cfg = q5["sliderConfig"]
+        assert cfg["unit"] == "$"
+        assert cfg["min"] == 0
+        assert cfg["max"] == 1000000
+        assert cfg["step"] == 10000
+        print(f"✓ Q5 Carbon Price Exposure is slider with $ unit: {cfg}")
+    
+    def test_seabridge_q9_date_range(self):
+        """Test Q9 (Reporting Lifecycle) is date-range"""
+        canvas_id = "d6537bfc-dc09-46c4-8436-8c4a6ad2ce15"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q9 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q9")
+        assert q9["componentType"] == "date-range"
+        print("✓ Q9 Reporting Lifecycle is date-range")
+    
+    def test_seabridge_q10_radio_card(self):
+        """Test Q10 (The 'Green' Premium) is radio-card"""
+        canvas_id = "d6537bfc-dc09-46c4-8436-8c4a6ad2ce15"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q10 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q10")
+        assert q10["componentType"] == "radio-card"
+        assert "options" in q10
+        print(f"✓ Q10 Green Premium is radio-card with {len(q10['options'])} options")
+
+
+class TestChessGuruCanvas:
+    """Tests for ChessGuru canvas component types with special slider configs"""
+    
+    def test_chessguru_canvas_exists_with_correct_structure(self):
+        """Test ChessGuru canvas has correct structure"""
+        canvas_id = "0e9abad4-556e-4b43-a973-fdfaa2ffff5d"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        assert response.status_code == 200
+        data = response.json()
+        
+        assert data["id"] == canvas_id
+        assert "ChessGuru" in data["client_name"]
+        assert data["section_count"] == 5
+        assert data["question_count"] == 10
+        print(f"✓ ChessGuru canvas found: {data['client_name']}")
+    
+    def test_chessguru_q1_slider_elo(self):
+        """Test Q1 (Skill Distribution) is slider with ELO unit (0-3000)"""
+        canvas_id = "0e9abad4-556e-4b43-a973-fdfaa2ffff5d"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q1 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q1")
+        assert q1["componentType"] == "slider"
+        assert "sliderConfig" in q1
+        cfg = q1["sliderConfig"]
+        assert cfg["min"] == 0
+        assert cfg["max"] == 3000
+        assert cfg["step"] == 50
+        assert cfg["unit"] == " ELO"
+        print(f"✓ Q1 Skill Distribution is slider with ELO unit: {cfg}")
+    
+    def test_chessguru_q3_slider_minutes(self):
+        """Test Q3 (Learning Velocity) is slider with min unit (0-120)"""
+        canvas_id = "0e9abad4-556e-4b43-a973-fdfaa2ffff5d"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q3 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q3")
+        assert q3["componentType"] == "slider"
+        assert "sliderConfig" in q3
+        cfg = q3["sliderConfig"]
+        assert cfg["min"] == 0
+        assert cfg["max"] == 120
+        assert cfg["step"] == 5
+        assert cfg["unit"] == " min"
+        print(f"✓ Q3 Learning Velocity is slider with min unit: {cfg}")
+    
+    def test_chessguru_q5_slider_anticheat_labels(self):
+        """Test Q5 (Anti-Cheat Threshold) is slider with Conservative/Aggressive labels"""
+        canvas_id = "0e9abad4-556e-4b43-a973-fdfaa2ffff5d"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q5 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q5")
+        assert q5["componentType"] == "slider"
+        assert "sliderConfig" in q5
+        cfg = q5["sliderConfig"]
+        assert cfg["min"] == 1
+        assert cfg["max"] == 5
+        assert cfg["step"] == 1
+        # Check labels
+        assert "labels" in cfg
+        assert cfg["labels"].get("1") == "Conservative"
+        assert cfg["labels"].get("5") == "Aggressive"
+        print(f"✓ Q5 Anti-Cheat Threshold has Conservative/Aggressive labels: {cfg}")
+    
+    def test_chessguru_q6_tagify(self):
+        """Test Q6 (Opening Repertoire) is tagify"""
+        canvas_id = "0e9abad4-556e-4b43-a973-fdfaa2ffff5d"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q6 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q6")
+        assert q6["componentType"] == "tagify"
+        print("✓ Q6 Opening Repertoire is tagify")
+    
+    def test_chessguru_q7_date_range(self):
+        """Test Q7 (Content Lifecycle) is date-range"""
+        canvas_id = "0e9abad4-556e-4b43-a973-fdfaa2ffff5d"
+        response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+        data = response.json()
+        
+        q7 = next(q for s in data["config"]["sections"] for q in s["questions"] if q["id"] == "q7")
+        assert q7["componentType"] == "date-range"
+        print("✓ Q7 Content Lifecycle is date-range")
+
+
+class TestAllCanvasAccessibility:
+    """Tests that all 5 canvases are accessible by their IDs"""
+    
+    def test_all_five_canvases_accessible(self):
+        """Test all 5 canvases are accessible via their IDs"""
+        canvas_ids = [
+            ("5b615e65-a2c8-406e-bf74-1ed92ffe9958", "Inditech"),
+            ("960b1145-c272-45ca-b71e-61060aec02e6", "DesiTicketWala"),
+            ("6e592e45-1475-4dbf-9bef-4cfec537d990", "Wellness Empowered"),
+            ("d6537bfc-dc09-46c4-8436-8c4a6ad2ce15", "Seabridge Sustainability"),
+            ("0e9abad4-556e-4b43-a973-fdfaa2ffff5d", "ChessGuru"),
+        ]
+        
+        for canvas_id, expected_name in canvas_ids:
+            response = requests.get(f"{BASE_URL}/api/canvases/{canvas_id}")
+            assert response.status_code == 200, f"Canvas {expected_name} not accessible"
+            data = response.json()
+            assert expected_name in data["client_name"], f"Canvas {canvas_id} doesn't contain {expected_name}"
+            print(f"✓ {expected_name} canvas accessible: {canvas_id}")
+    
+    def test_dashboard_shows_5_canvases(self):
+        """Test dashboard endpoint returns exactly 5 canvases"""
+        response = requests.get(f"{BASE_URL}/api/canvases")
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data) == 5, f"Expected 5 canvases, got {len(data)}"
+        
+        # Verify all expected canvases are present
+        canvas_names = [c["client_name"] for c in data]
+        assert any("Inditech" in n for n in canvas_names)
+        assert any("DesiTicketWala" in n for n in canvas_names)
+        assert any("Wellness Empowered" in n for n in canvas_names)
+        assert any("Seabridge" in n for n in canvas_names)
+        assert any("ChessGuru" in n for n in canvas_names)
+        print(f"✓ Dashboard shows all 5 canvases: {canvas_names}")
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
