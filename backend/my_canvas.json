@@ -1,0 +1,94 @@
+{
+  "clientName": "Generated Canvas",
+  "sections": [
+    {
+      "id": "phase-1",
+      "title": "Company Overview",
+      "description": "Understanding your business fundamentals.",
+      "phase": 1,
+      "color": "blue",
+      "questions": [
+        {
+          "id": "q1",
+          "label": "Company Mission",
+          "description": "What is the core purpose of your company?",
+          "icon": "Compass",
+          "componentType": "textarea",
+          "placeholder": "Share your thoughts on company mission...",
+          "reasoning": "This helps align all initiatives with your fundamental goals.",
+          "minHeight": 120,
+          "required": true
+        },
+        {
+          "id": "q2",
+          "label": "Target Market",
+          "description": "Who are your primary customers?",
+          "icon": "Users",
+          "componentType": "radio-card",
+          "placeholder": "Share your thoughts on target market...",
+          "reasoning": "Understanding your audience shapes product development.",
+          "minHeight": null,
+          "required": true,
+          "options": [
+            "Small Businesses (1-50 employees)",
+            "Mid-Market Companies (51-500 employees)",
+            "Enterprise (500+ employees)",
+            "Consumers (B2C)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase-2",
+      "title": "Product Strategy",
+      "description": "Defining what you're building.",
+      "phase": 2,
+      "color": "purple",
+      "questions": [
+        {
+          "id": "q3",
+          "label": "Key Features",
+          "description": "What features are essential for your product?",
+          "icon": "HelpCircle",
+          "componentType": "radio-card",
+          "placeholder": "Share your thoughts on key features...",
+          "reasoning": "Prioritizing features prevents scope creep.",
+          "minHeight": null,
+          "required": true,
+          "options": [
+            "User Dashboard",
+            "Analytics & Reporting",
+            "Mobile App",
+            "API Integration",
+            "Custom Workflows"
+          ]
+        },
+        {
+          "id": "q4",
+          "label": "Success Metrics",
+          "description": "How will you measure success?",
+          "icon": "Target",
+          "componentType": "radio-card",
+          "placeholder": "Share your thoughts on success metrics...",
+          "reasoning": "Clear metrics enable data-driven decisions.",
+          "minHeight": null,
+          "required": true,
+          "options": [
+            "Monthly Recurring Revenue (MRR)",
+            "User Growth Rate",
+            "Customer Satisfaction (NPS)",
+            "Product Adoption",
+            "Churn Rate"
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "generatedAt": "auto",
+    "parserVersion": "2.0",
+    "stats": {
+      "textarea": 1
+    }
+  }
+}
