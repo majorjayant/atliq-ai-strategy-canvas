@@ -192,12 +192,14 @@ export const CanvasEngine = () => {
                 
                 <div className="mt-10">
                   {section.questions.map((question) => (
-                    <QuestionCard
-                      key={question.id}
-                      question={question}
-                      value={getFieldValue(question.id)}
-                      onChange={updateField}
-                    />
+                    <div key={question.id} className={`canvas-card ${isReadOnly ? 'opacity-90' : ''}`} data-testid={`question-card-${question.id}`}>
+                      <QuestionCard
+                        question={question}
+                        value={displayValue(question.id)}
+                        onChange={isReadOnly ? () => {} : updateField}
+                        readOnly={isReadOnly}
+                      />
+                    </div>
                   ))}
                 </div>
               </div>
