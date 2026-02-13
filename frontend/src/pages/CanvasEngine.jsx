@@ -99,6 +99,13 @@ export const CanvasEngine = () => {
 
   const totalQuestions = config.sections.reduce((sum, section) => sum + section.questions.length, 0);
   const completionPercentage = getCompletionPercentage(totalQuestions);
+  const displayValue = (questionId) => {
+    if (viewMode === 'view' && existingResponse) {
+      return existingResponse[questionId] || '';
+    }
+    return getFieldValue(questionId);
+  };
+  const isReadOnly = viewMode === 'view';
 
   return (
     <div className="min-h-screen" data-testid="canvas-engine">
@@ -127,6 +134,32 @@ export const CanvasEngine = () => {
           <p className="text-xl md:text-2xl mt-4 text-gradient font-semibold" data-testid="hero-subtitle">
             Collaborative Strategy Workshop
           </p>
+          
+          {/* View/Edit Toggle */}
+          {existingResponse && (
+            <div className="mt-6 flex items-center justify-center gap-3">
+              <button
+                onClick={() => setViewMode('view')}
+                className={`px-4 py-2 rounded-lg font-medium transition-all ${
+                  viewMode === 'view'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-secondary text-secondary-foreground hover:bg-secondary/80'
+                }`}
+              >
+                View Response
+              </button>
+              <button
+                onClick={() => setViewMode('edit')}
+                className={`px-4 py-2 rounded-lg font-medium transition-all ${
+                  viewMode === 'edit'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-secondary text-secondary-foreground hover:bg-secondary/80'
+                }`}
+              >
+                Edit Response
+              </button>
+            </div>
+          )}
         </div>
         
         <div className="mt-8 h-px bg-gradient-to-r from-transparent via-border to-transparent"></div>
