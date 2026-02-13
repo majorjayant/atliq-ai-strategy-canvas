@@ -3,7 +3,6 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Dashboard } from "@/pages/Dashboard";
 import { CanvasEngine } from "@/pages/CanvasEngine";
 import { CanvasBuilder } from "@/pages/CanvasBuilder";
-import { ResponsesView } from "@/pages/ResponsesView";
 import { Toaster } from "@/components/ui/sonner";
 
 function App() {
@@ -15,7 +14,6 @@ function App() {
           <Route path="/builder" element={<CanvasBuilder />} />
           <Route path="/canvas" element={<CanvasEngine />} />
           <Route path="/canvas/:canvasId" element={<CanvasEngine />} />
-          <Route path="/canvas/:canvasId/responses" element={<ResponsesView />} />
         </Routes>
       </BrowserRouter>
       <Toaster />
