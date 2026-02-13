@@ -1,53 +1,64 @@
-# Hosting Strategy Canvas Generator on Netlify - Complete Guide
+# Complete Deployment Guide: GitHub + Netlify + Backend Hosting
 
-## Architecture Overview
+## Step 1: Save to GitHub (from Emergent)
 
-Your app has **two parts** that need separate hosting:
+1. In the Emergent chat, look for the **"Save to Github"** button (in the chat input area or top bar)
+2. Click it and connect your GitHub account if not already connected
+3. Choose a repo name (e.g., `strategy-canvas-generator`)
+4. The entire codebase is pushed to your GitHub account
 
-| Component | What it does | Where to host |
-|-----------|-------------|---------------|
-| **Frontend** (React) | UI, pages, user interaction | **Netlify** (free tier works) |
-| **Backend** (FastAPI + MongoDB) | API, data storage, parser | **Railway / Render / Fly.io** |
-
-> **Important**: Netlify only hosts static sites & serverless functions. Your FastAPI backend needs a separate server. This guide covers both.
+> **Note**: GitHub integration requires a paid Emergent subscription.
 
 ---
 
-## Step 1: Save to GitHub
+## Step 2: Clone the Repo Locally (Optional)
 
-1. In Emergent, click **"Save to Github"** in the chat input area
-2. Choose your repo name (e.g., `strategy-canvas-generator`)
-3. It will push the full codebase to your GitHub account
+```bash
+git clone https://github.com/YOUR_USERNAME/strategy-canvas-generator.git
+cd strategy-canvas-generator
+```
 
 ---
 
-## Step 2: Host the Backend (FastAPI + MongoDB)
+## Step 3: Set Up MongoDB (Cloud Database)
 
-### Option A: Railway (Recommended - Easiest)
+Your app needs MongoDB. Use **MongoDB Atlas** (free tier):
 
-1. **Go to** [railway.app](https://railway.app) → Sign in with GitHub
+1. Go to [mongodb.com/atlas](https://www.mongodb.com/atlas) → Create free account
+2. Create a **Free Shared Cluster** (M0 tier — 512MB, free forever)
+3. **Database Access** → Add a database user (username + password)
+4. **Network Access** → Click "Add IP Address" → "Allow Access from Anywhere" (`0.0.0.0/0`)
+5. **Connect** → "Connect your application" → Copy the connection string:
+   ```
+   mongodb+srv://USERNAME:PASSWORD@cluster0.xxxxx.mongodb.net/strategy_canvas?retryWrites=true&w=majority
+   ```
+   Replace `USERNAME` and `PASSWORD` with your actual credentials.
 
-2. **Add MongoDB**:
-   - Click "New Project" → "Provision MongoDB"
-   - Railway gives you a `MONGO_URL` automatically
-   - Note the connection string from the Variables tab
+---
 
-3. **Deploy Backend**:
-   - Click "New Service" → "GitHub Repo" → Select your repo
-   - Set **Root Directory**: `backend`
-   - Add environment variables:
-     ```
-     MONGO_URL=<your-railway-mongodb-url>
-     DB_NAME=strategy_canvas
-     CORS_ORIGINS=https://your-netlify-app.netlify.app
-     ```
-   - Create a `Procfile` in `/backend/`:
-     ```
-     web: uvicorn server:app --host 0.0.0.0 --port $PORT
-     ```
-   - Railway auto-deploys. Note your backend URL (e.g., `https://strategy-canvas-backend.up.railway.app`)
+## Step 4: Deploy the Backend (FastAPI)
 
-### Option B: Render (Free Tier Available)
+Netlify only hosts static sites. Your FastAPI backend needs a real server.
+
+### Option A: Railway (Recommended — Easiest)
+
+1. Go to [railway.app](https://railway.app) → Sign in with GitHub
+2. **New Project** → **Deploy from GitHub Repo** → Select your repo
+3. Set **Root Directory**: `backend`
+4. Add a `Procfile` in `backend/`:
+   ```
+   web: uvicorn server:app --host 0.0.0.0 --port $PORT
+   ```
+5. Set **Environment Variables**:
+   ```
+   MONGO_URL=mongodb+srv://user:pass@cluster0.mongodb.net/strategy_canvas?retryWrites=true&w=majority
+   DB_NAME=strategy_canvas
+   CORS_ORIGINS=https://your-app-name.netlify.app
+   ```
+6. Railway auto-deploys. Note your backend URL:
+   `https://your-app-production.up.railway.app`
+
+### Option B: Render (Has Free Tier)
 
 1. Go to [render.com](https://render.com) → New Web Service
 2. Connect your GitHub repo
@@ -55,73 +66,23 @@ Your app has **two parts** that need separate hosting:
    - **Root Directory**: `backend`
    - **Build Command**: `pip install -r requirements.txt`
    - **Start Command**: `uvicorn server:app --host 0.0.0.0 --port $PORT`
-4. Add env vars: `MONGO_URL`, `DB_NAME`, `CORS_ORIGINS`
-5. For MongoDB, use [MongoDB Atlas](https://www.mongodb.com/atlas) free tier (see Step 2C)
+4. Add Environment Variables (same as Railway above)
+5. Note: Free tier sleeps after 15min inactivity (30s cold start)
 
-### Option C: MongoDB Atlas (Free Cloud Database)
+### Option C: Fly.io
 
-If your hosting provider doesn't include MongoDB:
-
-1. Go to [mongodb.com/atlas](https://www.mongodb.com/atlas) → Create free account
-2. Create a **Free Shared Cluster** (M0 tier - 512MB free forever)
-3. **Database Access**: Create a user with password
-4. **Network Access**: Add `0.0.0.0/0` to allow connections from anywhere
-5. **Connect**: Click "Connect" → "Connect your application"
-6. Copy the connection string:
+1. Install Fly CLI: `curl -L https://fly.io/install.sh | sh`
+2. `cd backend && fly launch`
+3. Set secrets:
+   ```bash
+   fly secrets set MONGO_URL="mongodb+srv://..." DB_NAME="strategy_canvas" CORS_ORIGINS="https://your-app.netlify.app"
    ```
-   mongodb+srv://username:password@cluster0.xxxxx.mongodb.net/strategy_canvas?retryWrites=true&w=majority
-   ```
-7. Use this as your `MONGO_URL` in your backend hosting
 
 ---
 
-## Step 3: Host the Frontend on Netlify
+## Step 5: Deploy Frontend on Netlify
 
-### 3a. Prepare the Frontend
-
-Before deploying, update the backend URL in your frontend:
-
-1. In your GitHub repo, edit `frontend/.env`:
-   ```
-   REACT_APP_BACKEND_URL=https://your-backend-url.up.railway.app
-   ```
-   Replace with your actual backend URL from Step 2.
-
-### 3b. Deploy to Netlify
-
-1. Go to [netlify.com](https://app.netlify.com) → Sign in with GitHub
-
-2. Click **"Add new site"** → **"Import an existing project"**
-
-3. Connect to your GitHub repo
-
-4. Configure build settings:
-   - **Base directory**: `frontend`
-   - **Build command**: `yarn build`
-   - **Publish directory**: `frontend/build`
-
-5. **Environment Variables** (click "Show advanced"):
-   ```
-   REACT_APP_BACKEND_URL=https://your-backend-url.up.railway.app
-   ```
-
-6. Click **"Deploy site"**
-
-### 3c. Configure Netlify Redirects (Critical!)
-
-React Router needs all routes to redirect to `index.html`. Create this file:
-
-**File: `frontend/public/_redirects`**
-```
-/api/*  https://your-backend-url.up.railway.app/api/:splat  200
-/*      /index.html   200
-```
-
-This does two things:
-- Proxies `/api/*` calls to your backend (so frontend doesn't need CORS workarounds)
-- Routes all other paths to React Router
-
-### 3d. Alternative: `netlify.toml` (in repo root)
+### 5a. Create `netlify.toml` in repo root:
 
 ```toml
 [build]
@@ -129,9 +90,12 @@ This does two things:
   command = "yarn build"
   publish = "frontend/build"
 
+[build.environment]
+  REACT_APP_BACKEND_URL = "https://YOUR-BACKEND-URL.up.railway.app"
+
 [[redirects]]
   from = "/api/*"
-  to = "https://your-backend-url.up.railway.app/api/:splat"
+  to = "https://YOUR-BACKEND-URL.up.railway.app/api/:splat"
   status = 200
   force = true
 
@@ -141,30 +105,57 @@ This does two things:
   status = 200
 ```
 
+### 5b. Create `frontend/public/_redirects`:
+
+```
+/api/*  https://YOUR-BACKEND-URL.up.railway.app/api/:splat  200
+/*      /index.html   200
+```
+
+### 5c. Deploy on Netlify:
+
+1. Go to [app.netlify.com](https://app.netlify.com) → Sign in with GitHub
+2. **Add new site** → **Import an existing project** → Select your repo
+3. Build settings should auto-detect from `netlify.toml`
+4. Click **"Deploy site"**
+5. After deploy, go to **Site settings** → **Environment variables**:
+   ```
+   REACT_APP_BACKEND_URL = https://YOUR-BACKEND-URL.up.railway.app
+   ```
+6. Trigger a **redeploy** after adding the env var
+
 ---
 
-## Step 4: Update CORS on Backend
+## Step 6: Update Backend CORS
 
-Make sure your backend allows requests from your Netlify domain.
+In your backend hosting, update `CORS_ORIGINS` to include your Netlify domain:
 
-In `backend/.env`:
 ```
 CORS_ORIGINS=https://your-app-name.netlify.app
 ```
 
-Or for multiple origins:
-```
-CORS_ORIGINS=https://your-app-name.netlify.app,http://localhost:3000
-```
+---
+
+## Step 7: Verify
+
+1. Visit `https://your-app-name.netlify.app` → Dashboard should load
+2. Create a new canvas → Should save to MongoDB Atlas
+3. Fill out answers → Auto-save should work
+4. Test the share link → Should generate a working URL
 
 ---
 
-## Step 5: Verify Everything Works
+## Architecture Diagram
 
-1. Visit your Netlify URL → Dashboard should load
-2. Create a canvas → Should save to MongoDB
-3. Fill out answers → Should auto-save
-4. Check the backend URL directly: `https://your-backend-url/api/` → Should return JSON
+```
+┌──────────────────┐     ┌─────────────────────┐     ┌──────────────────┐
+│   Netlify (CDN)  │────▷│  Railway / Render    │────▷│  MongoDB Atlas   │
+│                  │     │                      │     │                  │
+│  React Frontend  │ API │  FastAPI Backend     │     │  Cloud Database  │
+│  Static Files    │────▷│  Parser Engine       │     │  (Free M0 Tier)  │
+│  $0/month        │     │  $0-5/month          │     │  $0/month        │
+└──────────────────┘     └─────────────────────┘     └──────────────────┘
+```
 
 ---
 
@@ -172,43 +163,45 @@ CORS_ORIGINS=https://your-app-name.netlify.app,http://localhost:3000
 
 | Service | Free Tier | Notes |
 |---------|-----------|-------|
-| **Netlify** | 100GB bandwidth/month | More than enough |
-| **Railway** | $5 free credit/month | Enough for light usage |
-| **Render** | 750 hours/month free | Spins down after 15min inactivity |
+| **Netlify** | 100GB bandwidth/mo | More than enough for most apps |
+| **Railway** | $5 free credit/mo | Always-on, auto-scale |
+| **Render** | 750 hours/mo free | Sleeps after 15min inactivity |
 | **MongoDB Atlas** | 512MB free forever | M0 shared cluster |
 
-**Cheapest full setup**: Netlify (free) + Render (free) + MongoDB Atlas (free) = **$0/month**
+**Cheapest**: Netlify + Render + Atlas = **$0/month**
+**Best performance**: Netlify + Railway + Atlas = **~$5/month**
 
 ---
 
 ## Troubleshooting
 
-| Issue | Solution |
-|-------|----------|
-| Blank page on Netlify | Add `_redirects` file (Step 3c) |
-| API calls failing | Check CORS_ORIGINS matches your Netlify domain |
-| "Cannot connect to MongoDB" | Whitelist `0.0.0.0/0` in Atlas Network Access |
-| Build fails on Netlify | Ensure `base = frontend` and `yarn build` works locally |
-| Backend sleeping (Render free) | First request takes ~30s to wake up. Use Railway for always-on |
+| Issue | Fix |
+|-------|-----|
+| Blank page on Netlify | Add `_redirects` file & `netlify.toml` |
+| API calls 404 | Check `REACT_APP_BACKEND_URL` env var and `/api/*` redirect |
+| CORS errors | Update `CORS_ORIGINS` in backend to match Netlify domain |
+| MongoDB connection refused | Whitelist `0.0.0.0/0` in Atlas Network Access |
+| Build fails on Netlify | Ensure `base = "frontend"` in `netlify.toml` |
+| Render backend sleeping | Use Railway for always-on, or accept 30s cold start |
 
 ---
 
-## Quick Reference - All Environment Variables
+## Environment Variables Reference
 
-### Backend (.env)
+### Backend (Railway/Render)
 ```
 MONGO_URL=mongodb+srv://user:pass@cluster.mongodb.net/strategy_canvas
 DB_NAME=strategy_canvas
 CORS_ORIGINS=https://your-app.netlify.app
 ```
 
-### Frontend (.env)
+### Frontend (Netlify)
 ```
 REACT_APP_BACKEND_URL=https://your-backend.up.railway.app
 ```
 
-### Netlify (_redirects or netlify.toml)
+### Netlify Redirects
 ```
-/api/*  https://your-backend.up.railway.app/api/:splat  200
-/*      /index.html   200
+/api/*  →  https://your-backend.up.railway.app/api/:splat  (200 proxy)
+/*      →  /index.html  (200 SPA fallback)
 ```
