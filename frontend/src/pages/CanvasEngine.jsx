@@ -124,15 +124,15 @@ export const CanvasEngine = () => {
         <div className="text-center">
           {/* Main Title */}
           <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight" data-testid="hero-title">
-            <span className="text-foreground\">{config.clientName.split('×')[0].trim()}</span>
-            <span className="text-foreground/60\"> × </span>
-            <span className="text-gradient\">AtliQ AI Strategy Canvas</span>
+            <span className="text-foreground">{config.clientName.split('×')[0].trim()}</span>
+            <span className="text-foreground/60"> × </span>
+            <span className="text-gradient">AtliQ AI Strategy Canvas</span>
           </h1>
           
           {/* Subtitle */}
-          <div className=\"flex items-center justify-center gap-2 mt-6\">
-            <Sparkles className=\"w-5 h-5 text-primary\" />
-            <p className=\"text-lg text-muted-foreground\">
+          <div className="flex items-center justify-center gap-2 mt-6">
+            <Sparkles className="w-5 h-5 text-primary" />
+            <p className="text-lg text-muted-foreground">
               {totalQuestions} strategic questions across {config.sections.length} phases — a collaborative onboarding experience to define, align and accelerate our AI partnership
             </p>
           </div>
