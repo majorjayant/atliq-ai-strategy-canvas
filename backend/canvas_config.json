@@ -1,0 +1,353 @@
+{
+  "clientName": "Inditech × AtliQ AI Strategy Canvas",
+  "sections": [
+    {
+      "id": "phase-1",
+      "title": "High-Level Strategic Alignment",
+      "description": "We recognize Inditech's 15-year legacy and your dominance in 21 countries. We want to align our AI initiatives with your core mission to move from 'Reporting' to an 'Intelligent Decision Engine.'",
+      "phase": 1,
+      "color": "blue",
+      "questions": [
+        {
+          "id": "q1",
+          "label": "Mission & Vision Alignment",
+          "description": "What are Inditech's core mission and long-term strategic goals? Are you focused on expanding into new markets, deepening vertical expertise (e.g., airports), or integrating end-to-end retail solutions?",
+          "icon": "Compass",
+          "componentType": "textarea",
+          "placeholder": "Share your core mission, vision, and strategic direction...",
+          "reasoning": "This ensures that the AI we build reinforces your brand identity and long-term direction rather than just being a temporary feature.",
+          "minHeight": 120
+        },
+        {
+          "id": "q2",
+          "label": "The Urgency—Why Now?",
+          "description": "What specific strategic challenges (internal constraints/legacy systems) or external opportunities (market shifts in the Gulf, post-pandemic recovery) make this the right time for this AI pivot?",
+          "icon": "AlertCircle",
+          "componentType": "textarea",
+          "placeholder": "Explain the timing and urgency behind this initiative...",
+          "reasoning": "Understanding the 'Trigger' helps us prioritize speed vs. depth and identifies the external factors our AI models might need to account for.",
+          "minHeight": 100
+        },
+        {
+          "id": "q3",
+          "label": "The Competitive Moat (One Sentence)",
+          "description": "In one sentence, what will make an 'AI-Powered EGoal/Stori' so much better than the competition that a client like Aldar or JFK Airport wouldn't even look at another vendor?",
+          "icon": "Shield",
+          "componentType": "textarea",
+          "placeholder": "Your unique value proposition in one compelling sentence...",
+          "reasoning": "This identifies your Unique Value Proposition (UVP) and ensures the AI reinforces your market 'Moat.'",
+          "minHeight": 80
+        },
+        {
+          "id": "q4",
+          "label": "1–3 Year Success Definition",
+          "description": "How would you define success for Inditech over the next 1–3 years in terms of revenue growth, market share, and brand reputation?",
+          "icon": "Target",
+          "componentType": "textarea",
+          "placeholder": "Define your success metrics and milestones...",
+          "reasoning": "This clarifies the ultimate destination so our technical roadmap supports your business milestones.",
+          "minHeight": 120
+        }
+      ]
+    },
+    {
+      "id": "phase-2",
+      "title": "Business Objectives & Market Strategy",
+      "description": "We need to bridge the gap between AI capabilities and commercial ROI.",
+      "phase": 2,
+      "color": "purple",
+      "questions": [
+        {
+          "id": "q5",
+          "label": "Monetization & Pricing Strategy",
+          "description": "How does this AI layer fit into your broader business strategy? Is it a 'Premium Tier' for high-end malls (e.g., MR Group) or a standard upgrade to protect your 800+ customer base from churn?",
+          "icon": "TrendingUp",
+          "componentType": "radio-card",
+          "options": [
+            {
+              "value": "premium",
+              "label": "Premium Tier",
+              "description": "High-end offering for top clients (MR Group, Aldar)"
+            },
+            {
+              "value": "standard",
+              "label": "Standard Upgrade",
+              "description": "Protect existing 800+ customer base from churn"
+            },
+            {
+              "value": "hybrid",
+              "label": "Hybrid Model",
+              "description": "Tiered approach with base + premium features"
+            }
+          ],
+          "reasoning": "This dictates the 'Operational Cost' limit. If it's for everyone, we use a low-cost pipeline; if it's a premium tier, we can afford higher-compute models."
+        },
+        {
+          "id": "q6",
+          "label": "Metrics that Matter (The 'Final Exam')",
+          "description": "Which metrics will prove that this partnership is working in the first 3–6 months?",
+          "icon": "BarChart3",
+          "componentType": "multi-select",
+          "options": [
+            "Adoption rate (% of clients using AI features)",
+            "Revenue Leakage recovered ($)",
+            "Forecasting accuracy improvement (%)",
+            "Inventory issue detection rate (%)",
+            "Customer satisfaction score",
+            "Time saved on manual reports (hours)",
+            "Anomaly detection accuracy"
+          ],
+          "reasoning": "This establishes clear KPIs so we can be held accountable to results that impact your bottom line."
+        },
+        {
+          "id": "q7",
+          "label": "Strategic Challenges & Constraints",
+          "description": "What are the biggest hurdles you foresee (resource constraints, data privacy for tenant financials, or Gulf-market regulations)?",
+          "icon": "AlertTriangle",
+          "componentType": "textarea",
+          "placeholder": "List your top challenges and constraints...",
+          "reasoning": "Identifying 'Hard No's' early prevents us from building a solution that your legal or security team will eventually reject.",
+          "minHeight": 100
+        }
+      ]
+    },
+    {
+      "id": "phase-3",
+      "title": "The AI Experience & Persona (The 'CEO Agent')",
+      "description": "The reference video showed a high-level assistant. We need to define exactly who is holding the phone.",
+      "phase": 3,
+      "color": "green",
+      "questions": [
+        {
+          "id": "q8",
+          "label": "Target Persona Expansion",
+          "description": "We saw the 'CEO Assistant.' Should we also develop a 'Store/Mall Manager' persona that receives morale-boosting messages or specific operational alerts?",
+          "icon": "User",
+          "componentType": "radio-card",
+          "options": [
+            {
+              "value": "ceo-only",
+              "label": "CEO Assistant Only",
+              "description": "Focus on executive-level insights and summaries"
+            },
+            {
+              "value": "multi-persona",
+              "label": "Multi-Persona System",
+              "description": "CEO + Store Manager + Operations roles"
+            },
+            {
+              "value": "manager-focus",
+              "label": "Manager-Focused",
+              "description": "Prioritize operational staff with actionable alerts"
+            }
+          ],
+          "reasoning": "Different users need different 'Tones.' A CEO wants a summary; a Store Manager needs a directive. This affects the Prompt Engineering of the models."
+        },
+        {
+          "id": "q9",
+          "label": "User Experience (UX) Philosophy",
+          "description": "How should insights be delivered (Push notifications, voice, chat, or enhanced dashboards)? Could managers benefit from a voice-enabled assistant, or is a simple mobile report more practical?",
+          "icon": "Monitor",
+          "componentType": "multi-select",
+          "options": [
+            "Push notifications (mobile/web)",
+            "Voice-enabled assistant",
+            "Chat interface",
+            "Enhanced dashboard widgets",
+            "Email summaries",
+            "SMS alerts for critical issues"
+          ],
+          "reasoning": "This determines the technical stack (NLP/Speech-to-Text vs. UI-driven charts)."
+        },
+        {
+          "id": "q10",
+          "label": "The 'Truth' Protocol",
+          "description": "If the AI finds a discrepancy (like the Gemini hallucination discussed), should it: A) Flag it as an error for review? B) Attempt to calculate the 'correct' value based on history?",
+          "icon": "ShieldCheck",
+          "componentType": "radio-card",
+          "options": [
+            {
+              "value": "flag-error",
+              "label": "Flag for Review",
+              "description": "Conservative approach - flag discrepancies for human review"
+            },
+            {
+              "value": "auto-correct",
+              "label": "Auto-Correct with Confidence Score",
+              "description": "Calculate correct value, show confidence level"
+            },
+            {
+              "value": "hybrid-threshold",
+              "label": "Hybrid with Threshold",
+              "description": "Auto-correct minor issues, flag major discrepancies"
+            }
+          ],
+          "reasoning": "This defines the 'Trust Threshold.' In financial auditing, a 'Wrong' answer is worse than 'No' answer."
+        },
+        {
+          "id": "q11",
+          "label": "Inspired AI",
+          "description": "Can you share any examples of AI or analytics you admire (inside or outside retail)?",
+          "icon": "Lightbulb",
+          "componentType": "textarea",
+          "placeholder": "Share examples of AI experiences you find inspiring...",
+          "reasoning": "This helps us align with your taste and aesthetic vision without reinventing the wheel.",
+          "minHeight": 100
+        }
+      ]
+    },
+    {
+      "id": "phase-4",
+      "title": "EGoal 'Quick Win' (Technical Deep-Dive)",
+      "description": "EGoal is the priority due to its structured data. We want to solve the 'Anomaly' and 'Ghost Kitchen' problems in the first 30 days.",
+      "phase": 4,
+      "color": "blue",
+      "questions": [
+        {
+          "id": "q12",
+          "label": "Ghost Kitchen & Virtual Brand Mapping",
+          "description": "Does your system currently have a unified table linking 'Physical Brand A' to 'Zomato Brand B,' or does the AI need to 'discover' these links via fuzzy matching?",
+          "icon": "Database",
+          "componentType": "radio-card",
+          "options": [
+            {
+              "value": "unified-table",
+              "label": "Unified Table Exists",
+              "description": "We have a mapping table ready"
+            },
+            {
+              "value": "needs-discovery",
+              "label": "Needs AI Discovery",
+              "description": "AI must discover links via fuzzy matching"
+            },
+            {
+              "value": "partial",
+              "label": "Partial Mapping",
+              "description": "Some mappings exist, others need discovery"
+            }
+          ],
+          "reasoning": "This tells us if we are building an Analysis Tool or a Data Cleaning Tool. Cleaning messy data takes longer and requires different logic."
+        },
+        {
+          "id": "q13",
+          "label": "The 'Audit' Workflow",
+          "description": "When EGoal detects 'Consecutive Zero Sales,' what is the current manual process? Can we automate the pre-drafting of the 'Inquiry Email' to the tenant?",
+          "icon": "Mail",
+          "componentType": "textarea",
+          "placeholder": "Describe the current audit workflow and manual steps...",
+          "reasoning": "This is the 'Aha!' moment. Automating the outreach proves immediate value to the Mall Manager.",
+          "minHeight": 100
+        },
+        {
+          "id": "q14",
+          "label": "External Data Correlation",
+          "description": "Should the AI fetch external data (Weather, Metro strikes, Holidays) to explain sales dips?",
+          "icon": "Globe",
+          "componentType": "radio-card",
+          "options": [
+            {
+              "value": "closed",
+              "label": "Closed System",
+              "description": "Internal data only, no external APIs"
+            },
+            {
+              "value": "open",
+              "label": "Open System",
+              "description": "Fetch weather, events, holidays, etc."
+            },
+            {
+              "value": "hybrid",
+              "label": "Hybrid Approach",
+              "description": "Critical external data only (holidays, major events)"
+            }
+          ],
+          "reasoning": "This determines if the system is 'Closed' (internal data only) or 'Open' (needs internet access and external APIs)."
+        },
+        {
+          "id": "q15",
+          "label": "Revenue Share & Edge-Cases",
+          "description": "Are there complex rent waivers or promotional periods the AI needs to be aware of?",
+          "icon": "AlertCircle",
+          "componentType": "textarea",
+          "placeholder": "Describe any complex revenue rules or edge cases...",
+          "reasoning": "We must avoid 'False Positives' that waste the manager's time and kill trust in the AI.",
+          "minHeight": 100
+        },
+        {
+          "id": "q16",
+          "label": "Data Readiness & Quality",
+          "description": "What is the consistency of your data? Are there known gaps (e.g., malls sending data late or missing footfall figures)?",
+          "icon": "HardDrive",
+          "componentType": "textarea",
+          "placeholder": "Describe data quality, gaps, and consistency issues...",
+          "reasoning": "Understanding data 'quirks' is critical for building a reliable AI model.",
+          "minHeight": 100
+        }
+      ]
+    },
+    {
+      "id": "phase-5",
+      "title": "Implementation & Partnership Health",
+      "description": "Defining the 'Nuts and Bolts' to ensure a smooth 1-month delivery.",
+      "phase": 5,
+      "color": "amber",
+      "questions": [
+        {
+          "id": "q17",
+          "label": "The First Version 'Rule of Three'",
+          "description": "If we could only build three features in the first 30-day sprint, which would they be and why?",
+          "icon": "GripVertical",
+          "componentType": "textarea",
+          "placeholder": "List your top 3 priority features with reasoning...",
+          "reasoning": "This forces prioritization and prevents 'Scope Creep.'",
+          "minHeight": 120
+        },
+        {
+          "id": "q18",
+          "label": "AI Integration Approach",
+          "description": "Should we layer AI on top of existing rule-based reports (Explainable Statistics) or leap into Deep Learning straight away?",
+          "icon": "Server",
+          "componentType": "radio-card",
+          "options": [
+            {
+              "value": "layered",
+              "label": "Layered Approach",
+              "description": "AI on top of existing rules (explainable)"
+            },
+            {
+              "value": "deep-learning",
+              "label": "Deep Learning First",
+              "description": "Leap into neural networks and ML models"
+            },
+            {
+              "value": "hybrid",
+              "label": "Hybrid Strategy",
+              "description": "Blend rule-based + ML for best results"
+            }
+          ],
+          "reasoning": "This guides our technical choice between 'Black Box' models and 'Transparent' logic."
+        },
+        {
+          "id": "q19",
+          "label": "Infrastructure & Residency",
+          "description": "Will the AI sit on your existing 'Lab Server,' or should we design a separate middleware to ensure the core EGoal performance doesn't lag?",
+          "icon": "Server",
+          "componentType": "textarea",
+          "placeholder": "Describe your infrastructure preferences and constraints...",
+          "reasoning": "This is a performance and security question to ensure the user experience remains fast.",
+          "minHeight": 100
+        },
+        {
+          "id": "q20",
+          "label": "Partnership Expectations",
+          "description": "Beyond the code, what do you expect from us? (e.g., 24/7 support for the pilot, strategic AI advice, or training for your internal devs?)",
+          "icon": "MessageSquare",
+          "componentType": "textarea",
+          "placeholder": "Share your expectations for this partnership...",
+          "reasoning": "This transforms the relationship from a 'Gig' to a Long-term Strategic Partnership.",
+          "minHeight": 100
+        }
+      ]
+    }
+  ]
+}
