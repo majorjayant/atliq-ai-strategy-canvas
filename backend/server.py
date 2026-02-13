@@ -285,6 +285,22 @@ async def deploy_canvas(config: Dict[str, Any]):
         
         await db.canvases.insert_one(doc)
         
+        # Self-learning: Log this canvas structure for future pattern learning
+        comp_types_used = {}
+        for section in config.get('sections', []):
+            for q in section.get('questions', []):
+                ct = q.get('componentType', 'textarea')
+                comp_types_used[ct] = comp_types_used.get(ct, 0) + 1
+        
+        await db.parser_learning_log.insert_one({
+            "canvas_id": canvas.id,
+            "client_name": canvas.client_name,
+            "section_count": section_count,
+            "question_count": question_count,
+            "component_types_used": comp_types_used,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        })
+        
         logger.info(f"Canvas deployed: {canvas.id} - {canvas.client_name}")
         return {"success": True, "message": "Canvas deployed successfully", "canvas_id": canvas.id}
     except Exception as e:
