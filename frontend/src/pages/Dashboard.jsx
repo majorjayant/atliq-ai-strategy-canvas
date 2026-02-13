@@ -25,6 +25,16 @@ export const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [copiedId, setCopiedId] = useState(null);
+
+  const copyShareLink = (canvasId) => {
+    const url = `${window.location.origin}/canvas/${canvasId}`;
+    navigator.clipboard.writeText(url).then(() => {
+      setCopiedId(canvasId);
+      toast.success('Shareable link copied to clipboard!');
+      setTimeout(() => setCopiedId(null), 2000);
+    }).catch(() => toast.error('Failed to copy link'));
+  };
 
   useEffect(() => {
     loadCanvases();
