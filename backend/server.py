@@ -39,10 +39,116 @@ class StatusCheck(BaseModel):
 class StatusCheckCreate(BaseModel):
     client_name: str
 
+# Canvas Models
+class ParseRequest(BaseModel):
+    raw_text: str
+    client_name: Optional[str] = "Generated Canvas"
+
+class CanvasStateCreate(BaseModel):
+    canvas_id: str
+    client_name: str
+    answers: Dict[str, Any]
+
+class CanvasState(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    canvas_id: str
+    client_name: str
+    answers: Dict[str, Any]
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
 # Add your routes to the router instead of directly to app
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Strategy Canvas Engine API"}
+
+@api_router.post("/parse")
+async def parse_text(request: ParseRequest):
+    """Parse raw questionnaire text into structured JSON config."""
+    try:
+        config = parse_questionnaire(request.raw_text)
+        config['clientName'] = request.client_name
+        return {"success": True, "config": config}
+    except Exception as e:
+        logger.error(f"Parse error: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Parsing failed: {str(e)}")
+
+@api_router.get("/canvas/config")
+async def get_canvas_config():
+    """Get the default canvas configuration."""
+    try:
+        config_path = ROOT_DIR / 'canvas_config.json'
+        with open(config_path, 'r') as f:
+            config = json.load(f)
+        return config
+    except Exception as e:
+        logger.error(f"Config load error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to load canvas config")
+
+@api_router.post("/canvas/save", response_model=CanvasState)
+async def save_canvas_state(state: CanvasStateCreate):
+    """Save canvas state to database."""
+    try:
+        # Check if state exists
+        existing = await db.canvas_states.find_one(
+            {"canvas_id": state.canvas_id},
+            {"_id": 0}
+        )
+        
+        if existing:
+            # Update existing
+            update_data = {
+                "answers": state.answers,
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.canvas_states.update_one(
+                {"canvas_id": state.canvas_id},
+                {"$set": update_data}
+            )
+            result = await db.canvas_states.find_one(
+                {"canvas_id": state.canvas_id},
+                {"_id": 0}
+            )
+        else:
+            # Create new
+            state_obj = CanvasState(
+                canvas_id=state.canvas_id,
+                client_name=state.client_name,
+                answers=state.answers
+            )
+            doc = state_obj.model_dump()
+            doc['updated_at'] = doc['updated_at'].isoformat()
+            await db.canvas_states.insert_one(doc)
+            result = state_obj.model_dump()
+        
+        # Convert ISO string back to datetime for response
+        if isinstance(result['updated_at'], str):
+            result['updated_at'] = datetime.fromisoformat(result['updated_at'])
+        
+        return result
+    except Exception as e:
+        logger.error(f"Save error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to save: {str(e)}")
+
+@api_router.get("/canvas/{canvas_id}")
+async def get_canvas_state(canvas_id: str):
+    """Get canvas state by ID."""
+    try:
+        result = await db.canvas_states.find_one(
+            {"canvas_id": canvas_id},
+            {"_id": 0}
+        )
+        if not result:
+            return {"canvas_id": canvas_id, "answers": {}}
+        
+        if isinstance(result.get('updated_at'), str):
+            result['updated_at'] = datetime.fromisoformat(result['updated_at'])
+        
+        return result
+    except Exception as e:
+        logger.error(f"Get state error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to get state: {str(e)}")
 
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(input: StatusCheckCreate):
