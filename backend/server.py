@@ -92,9 +92,112 @@ async def parse_text(request: ParseRequest):
         logger.error(f"Parse error: {str(e)}")
         raise HTTPException(status_code=400, detail=f"Parsing failed: {str(e)}")
 
+@api_router.get("/canvases")
+async def list_canvases():
+    """List all canvases."""
+    try:
+        canvases = await db.canvases.find({}, {"_id": 0}).to_list(1000)
+        
+        # Convert datetime strings to datetime objects
+        for canvas in canvases:
+            if isinstance(canvas.get('created_at'), str):
+                canvas['created_at'] = datetime.fromisoformat(canvas['created_at'])
+            if isinstance(canvas.get('updated_at'), str):
+                canvas['updated_at'] = datetime.fromisoformat(canvas['updated_at'])
+        
+        return canvases
+    except Exception as e:
+        logger.error(f"List canvases error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to list canvases")
+
+@api_router.post("/canvases", response_model=Canvas)
+async def create_canvas(canvas_data: CanvasCreate):
+    """Create a new canvas."""
+    try:
+        # Calculate stats
+        section_count = len(canvas_data.config.get('sections', []))
+        question_count = sum(len(s.get('questions', [])) for s in canvas_data.config.get('sections', []))
+        
+        canvas = Canvas(
+            client_name=canvas_data.client_name,
+            config=canvas_data.config,
+            section_count=section_count,
+            question_count=question_count
+        )
+        
+        doc = canvas.model_dump()
+        doc['created_at'] = doc['created_at'].isoformat()
+        doc['updated_at'] = doc['updated_at'].isoformat()
+        
+        await db.canvases.insert_one(doc)
+        
+        logger.info(f"Canvas created: {canvas.id} - {canvas.client_name}")
+        return canvas
+    except Exception as e:
+        logger.error(f"Create canvas error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to create canvas: {str(e)}")
+
+@api_router.get("/canvases/{canvas_id}")
+async def get_canvas(canvas_id: str):
+    """Get a specific canvas by ID."""
+    try:
+        canvas = await db.canvases.find_one({"id": canvas_id}, {"_id": 0})
+        if not canvas:
+            raise HTTPException(status_code=404, detail="Canvas not found")
+        
+        if isinstance(canvas.get('created_at'), str):
+            canvas['created_at'] = datetime.fromisoformat(canvas['created_at'])
+        if isinstance(canvas.get('updated_at'), str):
+            canvas['updated_at'] = datetime.fromisoformat(canvas['updated_at'])
+        
+        return canvas
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Get canvas error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to get canvas")
+
+@api_router.delete("/canvases/{canvas_id}")
+async def delete_canvas(canvas_id: str):
+    """Delete a canvas and all its responses."""
+    try:
+        # Delete canvas
+        result = await db.canvases.delete_one({"id": canvas_id})
+        if result.deleted_count == 0:
+            raise HTTPException(status_code=404, detail="Canvas not found")
+        
+        # Delete associated responses
+        await db.canvas_states.delete_many({"canvas_id": canvas_id})
+        
+        logger.info(f"Canvas deleted: {canvas_id}")
+        return {"success": True, "message": "Canvas deleted successfully"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Delete canvas error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to delete canvas")
+
+@api_router.get("/canvases/{canvas_id}/responses")
+async def get_canvas_responses(canvas_id: str):
+    """Get all responses for a specific canvas."""
+    try:
+        responses = await db.canvas_states.find(
+            {"canvas_id": canvas_id},
+            {"_id": 0}
+        ).to_list(1000)
+        
+        for response in responses:
+            if isinstance(response.get('updated_at'), str):
+                response['updated_at'] = datetime.fromisoformat(response['updated_at'])
+        
+        return responses
+    except Exception as e:
+        logger.error(f"Get responses error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to get responses")
+
 @api_router.get("/canvas/config")
 async def get_canvas_config():
-    """Get the default canvas configuration."""
+    """Get the default canvas configuration (deprecated - use /canvases/:id instead)."""
     try:
         config_path = ROOT_DIR / 'canvas_config.json'
         with open(config_path, 'r') as f:
@@ -108,11 +211,25 @@ async def get_canvas_config():
 async def deploy_canvas(config: Dict[str, Any]):
     """Deploy a new canvas configuration."""
     try:
-        config_path = ROOT_DIR / 'canvas_config.json'
-        with open(config_path, 'w') as f:
-            json.dump(config, f, indent=2, ensure_ascii=False)
-        logger.info(f"Canvas deployed: {config.get('clientName', 'Unknown')}")
-        return {"success": True, "message": "Canvas deployed successfully"}
+        # Calculate stats
+        section_count = len(config.get('sections', []))
+        question_count = sum(len(s.get('questions', [])) for s in config.get('sections', []))
+        
+        canvas = Canvas(
+            client_name=config.get('clientName', 'Generated Canvas'),
+            config=config,
+            section_count=section_count,
+            question_count=question_count
+        )
+        
+        doc = canvas.model_dump()
+        doc['created_at'] = doc['created_at'].isoformat()
+        doc['updated_at'] = doc['updated_at'].isoformat()
+        
+        await db.canvases.insert_one(doc)
+        
+        logger.info(f"Canvas deployed: {canvas.id} - {canvas.client_name}")
+        return {"success": True, "message": "Canvas deployed successfully", "canvas_id": canvas.id}
     except Exception as e:
         logger.error(f"Deploy error: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to deploy canvas: {str(e)}")
