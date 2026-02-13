@@ -1,10 +1,55 @@
 import React from 'react';
 import { Textarea } from '@/components/ui/textarea';
+import { Check } from 'lucide-react';
 
-export const DynamicInput = ({ question, value, onChange }) => {
+const ReadOnlyValue = ({ value, type = 'text' }) => {
+  if (!value || (Array.isArray(value) && value.length === 0)) {
+    return (
+      <p className="text-sm text-muted-foreground/60 italic" data-testid="empty-answer">
+        No answer provided
+      </p>
+    );
+  }
+
+  if (Array.isArray(value)) {
+    return (
+      <div className="flex flex-wrap gap-2" data-testid="readonly-multi">
+        {value.map((v, i) => (
+          <span key={i} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary/10 border border-primary/20 text-sm text-primary font-medium">
+            <Check className="w-3 h-3" />
+            {v}
+          </span>
+        ))}
+      </div>
+    );
+  }
+
+  if (type === 'radio') {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary/10 border border-primary/20 text-sm text-primary font-medium">
+        <Check className="w-3 h-3" />
+        {value}
+      </span>
+    );
+  }
+
+  return (
+    <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap" data-testid="readonly-text">
+      {value}
+    </p>
+  );
+};
+
+export const DynamicInput = ({ question, value, onChange, readOnly = false }) => {
   const handleChange = (newValue) => {
     onChange(question.id, newValue);
   };
+
+  // Read-only display
+  if (readOnly) {
+    const type = question.componentType === 'radio-card' ? 'radio' : 'text';
+    return <ReadOnlyValue value={value} type={type} />;
+  }
 
   // Textarea component
   if (question.componentType === 'textarea') {
