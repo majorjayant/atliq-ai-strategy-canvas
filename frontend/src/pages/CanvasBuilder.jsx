@@ -135,6 +135,8 @@ export const CanvasBuilder = () => {
 
   return (
     <div className="min-h-screen bg-background" data-testid="canvas-builder">
+      <AppHeader showBackToDashboard />
+      
       {/* Hero Header */}
       <div className="border-b border-border bg-gradient-to-r from-primary/10 via-background to-background">
         <div className="max-w-7xl mx-auto px-4 md:px-8 py-12">
