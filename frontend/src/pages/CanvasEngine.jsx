@@ -198,29 +198,42 @@ export const CanvasEngine = () => {
             </p>
           </div>
 
-          {/* View/Edit Toggle */}
-          {existingResponse && (
-            <div className="mt-8 flex items-center justify-center gap-3" data-testid="view-edit-toggle">
+          {/* Share + View/Edit Toggle */}
+          <div className="mt-8 flex items-center justify-center gap-3" data-testid="canvas-actions">
+            {canvasId && (
               <Button
-                onClick={() => setViewMode('view')}
-                variant={viewMode === 'view' ? 'default' : 'outline'}
+                onClick={copyShareLink}
+                variant="outline"
                 size="lg"
-                data-testid="view-mode-btn"
+                data-testid="share-link-btn"
               >
-                <Eye className="w-4 h-4 mr-2" />
-                View Response
+                {linkCopied ? <Check className="w-4 h-4 mr-2 text-emerald-500" /> : <Link2 className="w-4 h-4 mr-2" />}
+                {linkCopied ? 'Copied!' : 'Share Link'}
               </Button>
-              <Button
-                onClick={() => setViewMode('edit')}
-                variant={viewMode === 'edit' ? 'default' : 'outline'}
-                size="lg"
-                data-testid="edit-mode-btn"
-              >
-                <Pencil className="w-4 h-4 mr-2" />
-                Edit Response
-              </Button>
-            </div>
-          )}
+            )}
+            {existingResponse && (
+              <>
+                <Button
+                  onClick={() => setViewMode('view')}
+                  variant={viewMode === 'view' ? 'default' : 'outline'}
+                  size="lg"
+                  data-testid="view-mode-btn"
+                >
+                  <Eye className="w-4 h-4 mr-2" />
+                  View Response
+                </Button>
+                <Button
+                  onClick={() => setViewMode('edit')}
+                  variant={viewMode === 'edit' ? 'default' : 'outline'}
+                  size="lg"
+                  data-testid="edit-mode-btn"
+                >
+                  <Pencil className="w-4 h-4 mr-2" />
+                  Edit Response
+                </Button>
+              </>
+            )}
+          </div>
         </div>
 
         <div className="mt-10 h-px bg-gradient-to-r from-transparent via-border to-transparent"></div>
