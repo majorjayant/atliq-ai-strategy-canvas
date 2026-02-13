@@ -140,18 +140,22 @@ class StrategyCanvasParser:
                 label = q_match.group(3).strip()
                 question_text = q_match.group(4).strip()
                 
-                # Look for reasoning after this question
+                # Get context after this question for option extraction
                 q_end = q_match.end()
+                next_q_start = question_matches[question_matches.index(q_match) + 1].start() if question_matches.index(q_match) + 1 < len(question_matches) else len(phase_content)
+                full_context = phase_content[q_end:next_q_start]
+                
+                # Look for reasoning after this question
                 reasoning_text = ''
-                reasoning_match = self.patterns['reasoning'].search(phase_content[q_end:q_end+500])
+                reasoning_match = self.patterns['reasoning'].search(full_context)
                 if reasoning_match:
                     reasoning_text = reasoning_match.group(1).strip()
                 
                 # Infer component type
-                comp_type = self.infer_component_type(question_text, label)
+                comp_type = self.infer_component_type(question_text + ' ' + full_context, label)
                 
                 # Extract options if applicable
-                options = self.extract_options(question_text) if comp_type in ['radio-card', 'multi-select'] else []
+                options = self.extract_options(question_text, full_context) if comp_type in ['radio-card', 'multi-select'] else []
                 
                 # Build question object
                 question_obj = {
