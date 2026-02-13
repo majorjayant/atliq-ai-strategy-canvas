@@ -88,19 +88,26 @@ class StrategyCanvasParser:
         # Default icon
         return 'HelpCircle'
     
-    def extract_options(self, question_text: str) -> List[str]:
+    def extract_options(self, question_text: str, full_context: str = '') -> List[str]:
         """Extract options if they exist in the question."""
         options = []
         
-        # Look for options patterns
-        if 'Options:' in question_text:
-            options_text = question_text.split('Options:')[1].split('\n\n')[0]
-            options = [opt.strip('- ').strip() for opt in options_text.split('\n') if opt.strip()]
+        # Combine question text with following context for option detection
+        search_text = question_text + '\n' + full_context[:500]
+        
+        # Look for options patterns after "Options:"
+        if 'Options:' in search_text or 'options:' in search_text.lower():
+            # Find the Options: section
+            options_match = re.search(r'[Oo]ptions?:\s*\n((?:[-\u2022]\s*.+\n)+)', search_text)
+            if options_match:
+                options_text = options_match.group(1)
+                options = [opt.strip('- \u2022').strip() for opt in options_text.split('\n') if opt.strip()]
         
         # Look for A), B), C) patterns
-        abc_pattern = re.findall(r'[A-Z]\)\s+(.+?)(?=\n[A-Z]\)|$)', question_text, re.DOTALL)
-        if abc_pattern:
-            options = [opt.strip() for opt in abc_pattern]
+        if not options:
+            abc_pattern = re.findall(r'[A-Z]\)\s+(.+?)(?=\n[A-Z]\)|$)', search_text, re.DOTALL)
+            if abc_pattern:
+                options = [opt.strip() for opt in abc_pattern]
         
         return options
     
