@@ -3,6 +3,7 @@ import axios from 'axios';
 import { Sparkles, FileText, Zap, ArrowRight, CheckCircle2, AlertCircle, Eye, Code } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
+import { AppHeader } from '@/components/AppHeader';
 import { toast } from 'sonner';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
