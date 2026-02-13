@@ -86,6 +86,19 @@ async def get_canvas_config():
         logger.error(f"Config load error: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to load canvas config")
 
+@api_router.post("/canvas/deploy")
+async def deploy_canvas(config: Dict[str, Any]):
+    """Deploy a new canvas configuration."""
+    try:
+        config_path = ROOT_DIR / 'canvas_config.json'
+        with open(config_path, 'w') as f:
+            json.dump(config, f, indent=2, ensure_ascii=False)
+        logger.info(f"Canvas deployed: {config.get('clientName', 'Unknown')}")
+        return {"success": True, "message": "Canvas deployed successfully"}
+    except Exception as e:
+        logger.error(f"Deploy error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to deploy canvas: {str(e)}")
+
 @api_router.post("/canvas/save", response_model=CanvasState)
 async def save_canvas_state(state: CanvasStateCreate):
     """Save canvas state to database."""
