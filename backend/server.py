@@ -56,8 +56,10 @@ class Canvas(BaseModel):
     config: Dict[str, Any]
     section_count: int = 0
     question_count: int = 0
-    response_count: int = 0
-    completed_responses: int = 0
+    has_response: bool = False
+    completion_percentage: int = 0
+    is_online: bool = False
+    last_activity: Optional[datetime] = None
     is_active: bool = True
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
