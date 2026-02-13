@@ -1,0 +1,88 @@
+{
+  "clientName": "Generated Canvas",
+  "sections": [
+    {
+      "id": "phase-1",
+      "title": "Product Vision",
+      "description": "Understanding your product strategy and market position.",
+      "phase": 1,
+      "color": "blue",
+      "questions": [
+        {
+          "id": "q1",
+          "label": "Product Mission",
+          "description": "What problem does your product solve and for whom?",
+          "icon": "Compass",
+          "componentType": "multi-select",
+          "placeholder": "Share your thoughts on product mission...",
+          "reasoning": "This helps align all features with core value proposition.",
+          "minHeight": null,
+          "required": true
+        },
+        {
+          "id": "q2",
+          "label": "Target Audience",
+          "description": "Who are your primary and secondary customer segments?",
+          "icon": "Users",
+          "componentType": "multi-select",
+          "placeholder": "Share your thoughts on target audience...",
+          "reasoning": "Understanding audience helps prioritize features and messaging.",
+          "minHeight": null,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "phase-2",
+      "title": "Feature Planning",
+      "description": "Defining what to build in the next release.",
+      "phase": 2,
+      "color": "purple",
+      "questions": [
+        {
+          "id": "q3",
+          "label": "Core Features",
+          "description": "What are the must-have features for your MVP?",
+          "icon": "HelpCircle",
+          "componentType": "radio-card",
+          "placeholder": "Share your thoughts on core features...",
+          "reasoning": "Identifying core features prevents scope creep.",
+          "minHeight": null,
+          "required": true,
+          "options": [
+            "User Authentication",
+            "Dashboard Analytics",
+            "Payment Integration",
+            "Social Sharing",
+            "Mobile App"
+          ]
+        },
+        {
+          "id": "q4",
+          "label": "Success Metrics",
+          "description": "How will you measure product success?",
+          "icon": "Target",
+          "componentType": "radio-card",
+          "placeholder": "Share your thoughts on success metrics...",
+          "reasoning": "Clear metrics enable data-driven decisions.",
+          "minHeight": null,
+          "required": true,
+          "options": [
+            "Daily Active Users",
+            "Revenue Growth",
+            "Customer Satisfaction Score",
+            "Conversion Rate",
+            "Retention Rate"
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "generatedAt": "auto",
+    "parserVersion": "2.0",
+    "stats": {
+      "multi-select": 2
+    }
+  }
+}
