@@ -22,6 +22,15 @@ export const CanvasEngine = () => {
   const [existingResponse, setExistingResponse] = useState(null);
   const [viewMode, setViewMode] = useState('edit');
   const [clientName, setClientName] = useState('');
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const copyShareLink = () => {
+    navigator.clipboard.writeText(window.location.href).then(() => {
+      setLinkCopied(true);
+      toast.success('Shareable link copied!');
+      setTimeout(() => setLinkCopied(false), 2000);
+    }).catch(() => toast.error('Failed to copy'));
+  };
 
   const effectiveCanvasId = canvasId || 'default';
   const { state, updateField, getFieldValue, isSaving, getCompletionPercentage } = useCanvasState(effectiveCanvasId, clientName);
