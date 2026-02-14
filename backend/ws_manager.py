@@ -104,7 +104,8 @@ class ConnectionManager:
         })
 
         dead = []
-        for ws in self.rooms[canvas_id]:
+        # Copy the set to avoid "Set changed size during iteration" error
+        for ws in list(self.rooms.get(canvas_id, set())):
             try:
                 await ws.send_text(message)
             except Exception:
