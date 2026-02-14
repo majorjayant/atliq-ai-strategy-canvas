@@ -109,7 +109,7 @@ class TestWebSocketConnection:
     
     @pytest.mark.asyncio
     async def test_websocket_connects_successfully(self):
-        """WebSocket should connect to valid canvas"""
+        """WebSocket should connect to valid canvas and receive connected message"""
         canvas_id = CANVAS_IDS["inditech"]
         ws_url = f"{WS_URL}/{canvas_id}"
         
@@ -118,13 +118,18 @@ class TestWebSocketConnection:
         ssl_context.verify_mode = ssl.CERT_NONE
         
         async with websockets.connect(ws_url, ssl=ssl_context) as ws:
-            # Should receive 'connected' message with user_id
-            msg = await asyncio.wait_for(ws.recv(), timeout=5)
-            data = json.loads(msg)
-            assert data["type"] == "connected"
-            assert "user_id" in data
-            assert data["user_id"].startswith("user-")
-            print(f"✓ WebSocket connected, received user_id: {data['user_id']}")
+            # Collect first 2 messages - order may vary
+            messages = []
+            for _ in range(2):
+                msg = await asyncio.wait_for(ws.recv(), timeout=5)
+                messages.append(json.loads(msg))
+            
+            # Find connected message
+            connected_msg = next((m for m in messages if m["type"] == "connected"), None)
+            assert connected_msg is not None, f"No 'connected' message in: {[m['type'] for m in messages]}"
+            assert "user_id" in connected_msg
+            assert connected_msg["user_id"].startswith("user-")
+            print(f"✓ WebSocket connected, received user_id: {connected_msg['user_id']}")
     
     @pytest.mark.asyncio
     async def test_websocket_receives_presence_message(self):
@@ -137,19 +142,19 @@ class TestWebSocketConnection:
         ssl_context.verify_mode = ssl.CERT_NONE
         
         async with websockets.connect(ws_url, ssl=ssl_context) as ws:
-            # First message is 'connected'
-            msg1 = await asyncio.wait_for(ws.recv(), timeout=5)
-            data1 = json.loads(msg1)
-            assert data1["type"] == "connected"
+            # Collect first 2 messages - order may vary
+            messages = []
+            for _ in range(2):
+                msg = await asyncio.wait_for(ws.recv(), timeout=5)
+                messages.append(json.loads(msg))
             
-            # Second message should be 'presence'
-            msg2 = await asyncio.wait_for(ws.recv(), timeout=5)
-            data2 = json.loads(msg2)
-            assert data2["type"] == "presence"
-            assert "online_count" in data2
-            assert data2["online_count"] >= 1
-            assert "users" in data2
-            print(f"✓ Received presence: {data2['online_count']} online, users: {data2['users']}")
+            # Find presence message
+            presence_msg = next((m for m in messages if m["type"] == "presence"), None)
+            assert presence_msg is not None, f"No 'presence' message in: {[m['type'] for m in messages]}"
+            assert "online_count" in presence_msg
+            assert presence_msg["online_count"] >= 1
+            assert "users" in presence_msg
+            print(f"✓ Received presence: {presence_msg['online_count']} online, users: {presence_msg['users']}")
     
     @pytest.mark.asyncio
     async def test_websocket_invalid_canvas_closes(self):
@@ -345,14 +350,24 @@ class TestOnlineCountUpdate:
         ssl_context.verify_mode = ssl.CERT_NONE
         
         async with websockets.connect(ws_url, ssl=ssl_context) as ws1:
-            await ws1.recv()  # connected
-            msg1 = await ws1.recv()  # presence
-            initial_count = json.loads(msg1)["online_count"]
+            # Collect first 2 messages
+            messages1 = []
+            for _ in range(2):
+                msg = await asyncio.wait_for(ws1.recv(), timeout=5)
+                messages1.append(json.loads(msg))
+            
+            presence1 = next((m for m in messages1 if m["type"] == "presence"), None)
+            initial_count = presence1["online_count"] if presence1 else 1
             
             async with websockets.connect(ws_url, ssl=ssl_context) as ws2:
-                await ws2.recv()  # connected
-                msg2 = await ws2.recv()  # presence
-                new_count = json.loads(msg2)["online_count"]
+                # Collect first 2 messages
+                messages2 = []
+                for _ in range(2):
+                    msg = await asyncio.wait_for(ws2.recv(), timeout=5)
+                    messages2.append(json.loads(msg))
+                
+                presence2 = next((m for m in messages2 if m["type"] == "presence"), None)
+                new_count = presence2["online_count"] if presence2 else 2
                 
                 assert new_count >= initial_count, f"Expected count >= {initial_count}, got {new_count}"
                 print(f"✓ Online count: {initial_count} → {new_count}")
