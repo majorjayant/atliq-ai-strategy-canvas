@@ -379,10 +379,11 @@ async def save_canvas_state(state: CanvasStateCreate):
             result = state_obj.model_dump()
         
         # Update canvas with completion status
+        has_response = answered > 0  # Only True if at least one question is answered
         await db.canvases.update_one(
             {"id": state.canvas_id},
             {"$set": {
-                "has_response": True,
+                "has_response": has_response,
                 "completion_percentage": completion_pct,
                 "last_activity": datetime.now(timezone.utc).isoformat()
             }}
