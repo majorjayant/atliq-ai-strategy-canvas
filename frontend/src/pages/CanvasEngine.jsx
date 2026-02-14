@@ -5,8 +5,8 @@ import { AppHeader } from '@/components/AppHeader';
 import { CanvasFooter } from '@/components/CanvasFooter';
 import { SectionHeader } from '@/components/canvas/SectionHeader';
 import { QuestionCard } from '@/components/canvas/QuestionCard';
-import { useCanvasState } from '@/hooks/useCanvasState';
-import { Zap, Sparkles, Users, Check, Loader2, Eye, Pencil, Link2 } from 'lucide-react';
+import { useCollaborativeCanvas } from '@/hooks/useCollaborativeCanvas';
+import { Zap, Sparkles, Users, Check, Loader2, Eye, Pencil, Link2, Wifi, WifiOff } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -33,28 +33,10 @@ export const CanvasEngine = () => {
   };
 
   const effectiveCanvasId = canvasId || 'default';
-  const { state, updateField, getFieldValue, isSaving, getCompletionPercentage } = useCanvasState(effectiveCanvasId, clientName);
-
-  // Track online status
-  useEffect(() => {
-    if (!canvasId) return;
-
-    const markOnline = async () => {
-      try {
-        await axios.post(`${API}/canvases/${canvasId}/online`);
-      } catch (err) {
-        console.error('Failed to update online status:', err);
-      }
-    };
-
-    markOnline();
-    const interval = setInterval(markOnline, 10000);
-
-    return () => {
-      clearInterval(interval);
-      axios.post(`${API}/canvases/${canvasId}/offline`).catch(() => {});
-    };
-  }, [canvasId]);
+  const {
+    state, updateField, sendTyping, getFieldValue, isSaving,
+    getCompletionPercentage, onlineCount, typingFields, wsConnected,
+  } = useCollaborativeCanvas(effectiveCanvasId, clientName);
 
   // Load canvas configuration and existing response
   useEffect(() => {
@@ -130,6 +112,15 @@ export const CanvasEngine = () => {
   const displayName = config.clientName || clientName || 'Strategy Canvas';
   const nameParts = displayName.includes('×') ? displayName.split('×') : displayName.includes('x') ? displayName.split(/\bx\b/i) : [displayName];
 
+  // Wrap onChange to also send typing indicator
+  const handleFieldChange = (fieldId, value) => {
+    updateField(fieldId, value);
+  };
+
+  const handleFieldFocus = (fieldId) => {
+    sendTyping(fieldId);
+  };
+
   return (
     <div className="min-h-screen" data-testid="canvas-engine">
       <AppHeader />
@@ -146,13 +137,20 @@ export const CanvasEngine = () => {
           </div>
 
           <div className="flex items-center gap-4">
+            {/* Live online count from WebSocket */}
             <div className="flex items-center gap-2" data-testid="online-indicator">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
+              {wsConnected ? (
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+              ) : (
+                <WifiOff className="w-3 h-3 text-amber-500" />
+              )}
               <Users className="w-4 h-4 text-muted-foreground" />
-              <span className="text-sm text-muted-foreground">online</span>
+              <span className="text-sm text-muted-foreground" data-testid="online-count">
+                {onlineCount > 0 ? onlineCount : 1} online
+              </span>
             </div>
 
             <div className="flex items-center gap-2" data-testid="save-status">
@@ -160,6 +158,11 @@ export const CanvasEngine = () => {
                 <>
                   <Loader2 className="w-4 h-4 animate-spin text-primary" />
                   <span className="text-sm text-muted-foreground">Saving...</span>
+                </>
+              ) : wsConnected ? (
+                <>
+                  <Wifi className="w-4 h-4 text-emerald-500" />
+                  <span className="text-sm text-emerald-500">Live</span>
                 </>
               ) : (
                 <>
@@ -267,10 +270,22 @@ export const CanvasEngine = () => {
                 <div className="mt-10">
                   {section.questions.map((question) => (
                     <div key={question.id} className="canvas-card" data-testid={`question-card-${question.id}`}>
+                      {/* Typing indicator */}
+                      {typingFields[question.id] && (
+                        <div className="flex items-center gap-2 mb-2 text-xs text-primary animate-pulse" data-testid={`typing-indicator-${question.id}`}>
+                          <div className="flex gap-0.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: '0ms' }}></span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: '150ms' }}></span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: '300ms' }}></span>
+                          </div>
+                          <span>Someone is editing...</span>
+                        </div>
+                      )}
                       <QuestionCard
                         question={question}
                         value={displayValue(question.id)}
-                        onChange={isReadOnly ? () => {} : updateField}
+                        onChange={isReadOnly ? () => {} : handleFieldChange}
+                        onFocus={() => handleFieldFocus(question.id)}
                         readOnly={isReadOnly}
                       />
                     </div>
@@ -314,7 +329,7 @@ export const CanvasEngine = () => {
                       {question.label}
                     </p>
                     <p className="text-sm text-foreground/90 leading-relaxed">
-                      {Array.isArray(value) ? value.join(', ') : value}
+                      {Array.isArray(value) ? value.join(', ') : String(value)}
                     </p>
                   </div>
                 );
