@@ -1,405 +1,128 @@
-# Multi-Canvas Management Platform - Complete Guide
+# Platform Guide — Strategy Canvas Generator
 
-## 🎯 Overview
-
-You now have a **complete SaaS platform** for managing multiple strategy canvases for different clients. Perfect for presales teams, consultants, and agencies managing multiple client projects.
-
----
-
-## 🌐 Your Application URLs
+## Application URLs
 
 | Page | URL | Purpose |
 |------|-----|---------|
-| **Dashboard** | `/` | View all canvases, stats, manage clients |
-| **Builder** | `/builder` | Create new canvas from text |
-| **Canvas View** | `/canvas/:id` | Fill out a specific canvas |
-| **Responses** | `/canvas/:id/responses` | View & export responses |
-
-**Live URL**: https://canvas-generator-1.preview.emergentagent.com
+| **Dashboard** | `/` | View all canvases, stats, search, manage |
+| **Builder** | `/builder` | Create new canvas from raw text |
+| **Canvas** | `/canvas/:id` | Fill out and collaborate on a canvas |
 
 ---
 
-## 📊 Dashboard Features
+## Dashboard
 
-### Stats Overview
-- **Total Canvases**: Number of active client canvases
-- **Total Responses**: Aggregate responses across all canvases
-- **Avg Questions**: Average questions per canvas
-- **Active This Month**: Recently active canvases
+The central hub for managing all strategy canvases.
 
-### Canvas Management
+### Stats Cards
+- **Total Canvases** — Number of active canvases
+- **Completed** — Canvases with at least one response
+- **Avg Questions** — Average question count per canvas
+- **Active Now** — Canvases being edited right now (live via WebSocket)
 
-Each canvas card shows:
-- ✅ Client name with "Active" badge
-- 📅 Creation date
-- 📋 Phases & questions count
-- 👥 Number of responses
-- 📈 Completion rate percentage
+### Canvas Cards
+Each card shows:
+- Client name + status badge (Online / Completed / Pending)
+- Creation date + last activity timestamp
+- Phase and question counts + completion percentage
+- Action buttons: Copy Link, View Canvas, Delete
 
-### Actions Available
-1. **View Canvas** - Open canvas for filling
-2. **Responses (N)** - View all client responses
-3. **Delete** - Remove canvas (with confirmation)
-
-### Search Function
-- Search canvases by client name
-- Real-time filtering
-- Shows "No results" when nothing matches
+### Search
+- Real-time filtering by client name
+- Case-insensitive, instant results
 
 ---
 
-## 🎨 Creating New Canvas
+## Creating a New Canvas
 
-### Method 1: From Dashboard
-1. Click **"Create New Canvas"** button
-2. Redirects to Builder
-3. Follow builder workflow
-
-### Method 2: Direct to Builder
-1. Visit `/builder`
-2. See instructions on left panel
-3. Enter canvas name
-4. Paste/type questions
-5. Click **"Generate Canvas"**
-6. Review preview
-7. Click **"Deploy & View Canvas"**
+1. Click **"Create New Canvas"** from the dashboard
+2. Enter the client/canvas name
+3. Paste your raw questionnaire text (see [Parser Guide](./README_PARSER.md) for format)
+4. Click **"Parse"** — the parser auto-detects phases, questions, and component types
+5. Preview the generated canvas
+6. Click **"Deploy"** — canvas is live and accessible via its unique URL
 
 ---
 
-## 💼 Use Case: Presales Team with 5 Clients
+## Filling Out a Canvas
 
-### Scenario
-You're pitching 5 different companies, each needs a customized strategy canvas.
+### Real-Time Collaboration
+- Open any canvas from the dashboard or via a shared link
+- Multiple users can edit simultaneously — changes sync in real-time via WebSocket
+- **Progress bar** shows completion percentage
+- **Online count** shows how many users are currently viewing
+- **"Live"** indicator confirms active WebSocket connection
+- **Typing indicators** appear when another user is editing a field
 
-### Workflow
+### Input Types
+| Type | How to Use |
+|------|-----------|
+| Text Area | Type freely |
+| Radio Card | Click one option |
+| Multi-Select | Click multiple chips |
+| Slider | Drag the handle |
+| Tag Input | Type + Enter to add, click suggestions |
+| Date Range | Pick start and end dates |
+| Dropdown | Select from menu |
+| Likert Scale | Click a number (1-5) |
 
-**Step 1: Create Canvases**
-
-For each client:
-```
-1. Go to /builder
-2. Name: "Acme Corp - Product Strategy"
-3. Paste their specific questions
-4. Generate & Deploy
-5. Copy the canvas URL: /canvas/{unique-id}
-```
-
-**Step 2: Share with Clients**
-
-Send each client their unique canvas link:
-- Acme Corp: `/canvas/abc-123`
-- TechStart: `/canvas/def-456`
-- Global Retail: `/canvas/ghi-789`
-- Finance Co: `/canvas/jkl-012`
-- HealthTech: `/canvas/mno-345`
-
-**Step 3: Monitor Responses**
-
-From Dashboard:
-- See which clients have responded
-- Check completion rates
-- View response counts
-
-**Step 4: Review Answers**
-
-For each canvas:
-1. Click "Responses (N)" button
-2. View all submitted answers
-3. Export to CSV for analysis
-4. Share insights with team
+### View vs Edit Mode
+- If a canvas has existing responses, it opens in **View mode**
+- Click **"Edit Response"** to switch to editing
+- Click **"View Response"** to see read-only summary
 
 ---
 
-## 📈 Response Management
+## Sharing
 
-### Viewing Responses
-
-Navigate to: `/canvas/{canvas-id}/responses`
-
-**What You See:**
-- Response counter
-- Timestamp of each submission
-- All answered questions with values
-- Multi-select answers shown as comma-separated
-- Empty answers marked as "(No answer)"
-
-### Exporting Data
-
-Click **"Export CSV"** to download:
-- Response ID
-- Submission date/time
-- All question answers
-- Multi-select options separated by semicolon
-- Formatted for Excel/Google Sheets
-
-### Use Cases for Export
-- Import into CRM
-- Analyze in spreadsheets
-- Create reports for stakeholders
-- Track client progress over time
+- **From Dashboard**: Click the link icon on any canvas card
+- **From Canvas Page**: Click the **"Share Link"** button
+- The URL is copied to clipboard — send it to anyone
+- No login required to access a shared canvas
 
 ---
 
-## 🗑️ Deleting Canvases
+## Strategic Snapshot
 
-### Safety Features
-1. Click delete button (trash icon)
-2. Confirmation dialog appears
-3. Shows canvas name
-4. Warns about permanent deletion
-5. Deletes canvas + all responses
-
-**⚠️ Warning**: Deletion cannot be undone!
+At the bottom of every canvas, an **auto-generated summary** shows all answered questions in a grid format. It updates in real-time as responses are entered.
 
 ---
 
-## 🎯 Sample Canvases Included
+## Collaborative Editing Details
 
-Your dashboard comes with 3 sample canvases:
+### How It Works
+When two users open the same canvas:
+1. Both connect via WebSocket to the same "room"
+2. Progress bar shows "2 online"
+3. User A types an answer for Q1 — User B sees it instantly
+4. User B types an answer for Q3 — User A sees it appear
+5. Typing indicators (animated dots) show when someone is actively editing
 
-### 1. Acme Corp - Product Strategy
-- 1 phase, 1 question
-- 3 responses collected
-- 67% completion rate
-- Use case: Product development consulting
+### Conflict Resolution
+- **Field-level last-write-wins**: Each field is independent
+- For free-text fields, the last keystroke batch (800ms debounce) wins
+- Both users' changes are preserved if they're editing different fields
 
-### 2. TechStart Inc - Funding Round
-- 1 phase, 1 question
-- 1 response collected
-- 100% completion rate
-- Use case: Investment readiness assessment
-
-### 3. Global Retail Co - AI Strategy
-- 1 phase, 1 question
-- 0 responses yet
-- Use case: AI transformation planning
-
----
-
-## 🔄 Complete User Journeys
-
-### Journey 1: Consultant Creating Client Canvas
-
-```
-1. Dashboard → Click "Create New Canvas"
-2. Builder → Enter "Client X - Digital Transformation"
-3. Builder → Load sample or paste questions
-4. Builder → Click "Generate Canvas"
-5. Preview → Review 3 phases, 12 questions
-6. Preview → Click "Deploy & View Canvas"
-7. Canvas View → Copy URL
-8. Email → Send URL to Client X
-9. Wait for responses...
-10. Dashboard → See response count update
-11. Responses → View Client X answers
-12. Export CSV → Analyze in Excel
-13. Create report for stakeholders
-```
-
-### Journey 2: Client Filling Canvas
-
-```
-1. Receive canvas link via email
-2. Open link → See branded canvas
-3. Progress bar shows 0%
-4. Read Phase 1 instructions
-5. Answer Q1 (textarea) → Auto-saves
-6. Answer Q2 (radio buttons) → Auto-saves
-7. Progress bar updates to 20%
-8. Continue through all phases
-9. See "Strategic Snapshot" summary
-10. Review all answers at bottom
-11. Close browser → Answers saved
-12. Return later → Resume from where left off
-```
-
-### Journey 3: Admin Managing Multiple Clients
-
-```
-Morning:
-- Dashboard → See 5 active canvases
-- Stats show: 12 total responses
-- Notice: 3 canvases fully complete, 2 in progress
-
-Actions:
-- Search "TechStart" → Find specific canvas
-- Click "Responses (1)" → Review submission
-- Export CSV → Add to weekly report
-- Delete old "Demo Canvas" → Confirm deletion
-
-Afternoon:
-- Create 2 new client canvases
-- Share links with presales team
-- Check dashboard → Now 7 canvases total
-```
+### Connection Resilience
+- Auto-reconnects within 2 seconds if the connection drops
+- Falls back to HTTP auto-save if WebSocket is unavailable
+- No data loss — every change is persisted to MongoDB immediately
 
 ---
 
-## 🎨 Customization Tips
+## Pre-Loaded Training Canvases
 
-### Canvas Naming Convention
+The platform comes pre-loaded with 5 diverse client canvases:
 
-Good names:
-- ✅ "Acme Corp - Q1 2026 Strategy"
-- ✅ "TechStart - Series A Fundraising"
-- ✅ "Client X - Digital Transformation Assessment"
+1. **Inditech x AtliQ** — 20 questions, 5 phases (textarea, radio-card)
+2. **DesiTicketWala x AtliQ** — 10 questions, 2 phases (slider, date-range, tagify, dropdown)
+3. **Wellness Empowered x AtliQ** — 10 questions, 4 phases (radio, date-range, tagify, dropdown, slider)
+4. **Seabridge Sustainability x AtliQ** — 10 questions, 2 phases (date-range, radio, slider-dollar)
+5. **ChessGuru x AtliQ** — 10 questions, 5 phases (slider-ELO, slider-minutes, slider-sensitivity, tagify, date-range)
 
-Bad names:
-- ❌ "Test"
-- ❌ "Canvas 1"
-- ❌ "asdfasdf"
-
-### Question Organization
-
-**Best practices:**
-1. Group related questions into phases
-2. Keep 3-5 questions per phase
-3. Mix component types (text + options)
-4. Add reasoning to explain "why"
-5. Use clear, jargon-free language
+These also serve as training data for the self-learning parser.
 
 ---
 
-## 📊 Analytics & Insights
-
-### Dashboard Metrics Explained
-
-**Total Canvases (3)**
-- Number of active client projects
-- Each represents a unique client/project
-- Green = healthy pipeline
-
-**Total Responses (4)**
-- Sum of all client submissions
-- Indicates engagement level
-- Track week-over-week growth
-
-**Avg Questions (1)**
-- Average complexity per canvas
-- Use to estimate time-to-complete
-- Benchmark against industry
-
-**Active This Month (3)**
-- Recently created or updated
-- Shows current workload
-- Plan resources accordingly
-
-### Completion Rate Insights
-
-| Rate | Meaning | Action |
-|------|---------|--------|
-| 0% | Not started | Follow up with client |
-| 1-50% | In progress | Send reminder |
-| 51-99% | Almost done | Gentle nudge |
-| 100% | Complete | Review & export |
-| 67% (Acme) | Partially engaged | Check for blockers |
-
----
-
-## 🚀 Advanced Features
-
-### Multi-User Collaboration
-- Multiple stakeholders can access same canvas
-- Real-time save ensures no data loss
-- Progress bar syncs across users
-- Last updated timestamp shows activity
-
-### Data Persistence
-- All responses stored in MongoDB
-- Automatic backups
-- Canvas states preserved indefinitely
-- Export ensures data portability
-
-### Search & Filter
-- Find canvases by client name
-- Real-time search (no submit needed)
-- Case-insensitive matching
-- Fast filtering even with 100+ canvases
-
----
-
-## 🔒 Security & Privacy
-
-### Data Protection
-- All data stored in secure MongoDB
-- Canvas IDs are UUIDs (not guessable)
-- No public directory of canvases
-- Only those with link can access
-
-### Access Control
-- Dashboard accessible to admins
-- Canvas links shareable with clients
-- Delete requires confirmation
-- Export only available to admins
-
----
-
-## 📱 Mobile Support
-
-All pages are fully responsive:
-- Dashboard works on tablets
-- Builder adapts for mobile text entry
-- Canvas filling optimized for phones
-- Touch-friendly buttons and inputs
-
----
-
-## 🎓 Training Your Team
-
-### For Admin/Consultants (10 min)
-1. Tour dashboard features
-2. Create sample canvas
-3. Practice deploying
-4. View mock responses
-5. Export CSV walkthrough
-
-### For Clients (5 min)
-1. Click canvas link
-2. See progress bar
-3. Fill first question
-4. Notice auto-save
-5. Complete at own pace
-
----
-
-## 📞 Support & Troubleshooting
-
-### Common Issues
-
-**Q: Canvas not showing after deploy?**
-A: Check browser console, refresh page, verify canvas ID in URL
-
-**Q: Responses not saving?**
-A: Ensure auto-save indicator shows "Saved", check internet connection
-
-**Q: Can't find canvas in dashboard?**
-A: Use search feature, check if accidentally deleted
-
-**Q: Export CSV is empty?**
-A: Verify canvas has responses, try refreshing responses page
-
----
-
-## 🎉 Success Metrics
-
-Track these KPIs:
-- ✅ Time to create new canvas: < 5 min
-- ✅ Client response rate: > 70%
-- ✅ Avg completion time: < 20 min
-- ✅ Data export frequency: Weekly
-- ✅ Canvas reusability: Create templates
-
----
-
-## 🚀 Next Steps
-
-1. **Create your first real canvas** for an actual client
-2. **Share the link** and track their progress
-3. **Export responses** when complete
-4. **Build a library** of reusable canvas templates
-5. **Scale** to manage 10+ concurrent client projects
-
----
-
-**Built for AtliQ Technologies**
-*Empowering presales teams with intelligent canvas management*
+**Version**: 3.0
+**Last Updated**: February 2026

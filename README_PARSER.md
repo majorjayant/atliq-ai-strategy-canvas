@@ -1,426 +1,195 @@
-# Strategy Canvas Generator - Complete Guide
+# Parser Engine — Technical Reference
 
-## 🎯 Overview
+## Overview
 
-The **Strategy Canvas Generator** is a dynamic system that converts raw consulting questionnaires into fully interactive React applications without manual coding.
-
-### What It Does
-
-1. **Parser Script** (`parser.py`) - Analyzes raw text and generates structured JSON
-2. **Dynamic React Engine** (`CanvasEngine.jsx`) - Renders UI automatically from JSON
-3. **Auto-Save State Management** - Saves user responses to MongoDB
-4. **Brand-Compliant UI** - Dark theme with purple accents, following AtliQ design guidelines
+The Strategy Canvas Generator uses a **rule-based, self-learning text parser** that converts raw questionnaire text into structured JSON configurations for dynamic React rendering. No AI/LLM calls required — parsing is instant and deterministic.
 
 ---
 
-## 🚀 Quick Start
+## How It Works
 
-### Method 1: Generate from Text File
+### Input Format
 
-```bash
-cd /app/backend
-python3 generate_canvas.py sample_questions.txt my_canvas.json
+```
+Phase 1: Strategic Discovery
+Context: Understanding your business landscape.
+
+1. Vision & Mission: What are your core strategic goals?
+   Are you focused on expanding or deepening?
+   Options: A) Market Expansion B) Market Deepening C) Diversification D) Consolidation
+   Reasoning: Understanding direction aligns AI strategy.
+
+2. Budget Range: What percentage of revenue goes to tech?
+   Slide from 0% to 30%.
 ```
 
-### Method 2: Interactive Mode
+### Processing Pipeline
 
-```bash
-cd /app/backend
-python3 generate_canvas.py --interactive
-# Paste your questions, press Ctrl+D when done
+```
+Raw Text → Phase Detection → Question Extraction → Component Inference → Options Parsing → Icon Mapping → JSON Output
 ```
 
-### Method 3: Use the API
+### Component Type Detection
+
+The parser scans each question's text for keywords and patterns:
+
+| Pattern / Keywords | Detected Component | Output |
+|-------------------|-------------------|--------|
+| `Options:` with `A) B) C)` | `radio-card` | Single-choice cards |
+| "select all", "multiple", "which of" | `multi-select` | Chip-based multi-select |
+| "slide", "%", "percentage", "budget" | `slider` | Range slider |
+| "tags", "list of", "specify", "name the" | `tagify` | Tag input with suggestions |
+| "date", "timeline", "when", "deadline" | `date-range` | Start/end date picker |
+| "choose one", "pick", "select a" | `dropdown` | Select dropdown |
+| "rate", "scale", "1 to 5", "score" | `likert` | Likert scale buttons |
+| Default (no keywords matched) | `textarea` | Free-text area |
+
+### Slider Presets
+
+When a slider is detected, additional keywords refine its configuration:
+
+| Context Keywords | Preset | Range | Step | Unit |
+|-----------------|--------|-------|------|------|
+| "%", "percentage" | percentage | 0-100 | 5 | % |
+| "fee", "commission" | fee | 0-30 | 0.5 | % |
+| "minutes", "min", "duration" | minutes | 0-120 | 5 | min |
+| "ELO", "rating" | elo | 0-3000 | 50 | ELO |
+| "$", "dollar", "budget" | dollar | 0-1,000,000 | 10,000 | $ |
+| "sensitivity", "aggressive" | sensitivity | 1-5 | 1 | (Conservative-Aggressive labels) |
+| "ratio" | ratio | 0-10 | 0.1 | - |
+
+### Icon Mapping
+
+Keywords in question labels map to Lucide React icon names:
+
+```python
+'mission' → 'Compass'        'monetization' → 'TrendingUp'
+'metrics' → 'BarChart3'      'challenges' → 'AlertTriangle'
+'persona' → 'User'           'data' → 'Database'
+'timeline' → 'Clock'         'budget' → 'DollarSign'
+'security' → 'Shield'        'strategy' → 'Target'
+```
+
+---
+
+## Self-Learning Mechanism
+
+### How It Learns
+
+1. **Every canvas deploy** logs the raw text + generated config to `parser_learning_log` collection
+2. **Parser feedback** endpoint accepts corrections: `POST /api/parser/feedback`
+3. **Corrections** are stored in `parser_rules` collection as `component_overrides` and `icon_overrides`
+4. **On next parse**, the parser loads learned rules from MongoDB and applies them before default keyword matching
+
+### Feedback API
 
 ```bash
-curl -X POST $REACT_APP_BACKEND_URL/api/parse \
+curl -X POST $API_URL/api/parser/feedback \
   -H "Content-Type: application/json" \
-  -d '{"raw_text": "Phase 1: Title\n1. Question: Text...", "client_name": "My Client"}'
+  -d '{
+    "canvas_id": "abc-123",
+    "corrections": [
+      {"question_id": "q3", "field": "componentType", "old_value": "textarea", "new_value": "slider"},
+      {"question_id": "q5", "field": "icon", "old_value": "HelpCircle", "new_value": "Shield"}
+    ]
+  }'
+```
+
+### Getting Current Rules
+
+```bash
+curl $API_URL/api/parser/rules
+# Returns: {"type": "learned", "component_overrides": {...}, "icon_overrides": {...}}
 ```
 
 ---
 
-## 📝 Input Format
-
-Your raw text should follow this structure:
-
-```
-Phase 1: High-Level Strategic Alignment (The "Big Picture")
-Context: We recognize your 15-year legacy and dominance in 21 countries...
-
-1. Mission & Vision Alignment: What are your core mission and long-term strategic goals?
-
-Reasoning: This ensures that the AI we build reinforces your brand identity.
-
-2. The Urgency—Why Now?: What specific strategic challenges make this the right time?
-
-Reasoning: Understanding the trigger helps us prioritize speed vs. depth.
-
-Phase 2: Business Objectives & Market Strategy
-Context: We need to bridge the gap between AI capabilities and commercial ROI.
-
-5. Monetization Strategy: Is it Premium Tier or Standard?
-
-Options:
-- Premium Tier (High-end offering)
-- Standard Upgrade (Protect customer base)
-- Hybrid Model (Tiered approach)
-
-Reasoning: This dictates the operational cost limit.
-```
-
----
-
-## 🧠 How the Parser Works
-
-### 1. Pattern Recognition
-
-The parser uses regex patterns to detect:
-- **Phases**: `Phase 1: Title`
-- **Context**: `Context: Description...`
-- **Questions**: `1. Label: Description...`
-- **Reasoning**: `Reasoning: Explanation...`
-- **Options**: Detected via `Options:` keyword or `A)`, `B)` patterns
-
-### 2. Component Type Inference
-
-Based on question content, the parser automatically selects:
-
-| Keywords | Component Type |
-|----------|----------------|
-| strategy, monetization, protocol, approach | `radio-card` (single select) |
-| metrics, challenges, constraints, features | `multi-select` (tag chips) |
-| alignment, vision, mission, goals | `textarea` (free-form) |
-| Explicit "Options:" | `radio-card` or `multi-select` |
-
-### 3. Icon Mapping
-
-Icons are auto-assigned based on keywords:
-
-```python
-'mission' → 'Compass'
-'monetization' → 'TrendingUp'
-'metrics' → 'BarChart3'
-'challenges' → 'AlertTriangle'
-'persona' → 'User'
-'data' → 'Database'
-```
-
-### 4. Self-Learning
-
-The parser tracks pattern usage statistics and can accept feedback to improve:
-
-```python
-parser.update_rules({
-  'icon_corrections': {'new_keyword': 'IconName'},
-  'component_corrections': [{
-    'keywords': ['term1', 'term2'],
-    'type': 'textarea'
-  }]
-})
-```
-
----
-
-## 🎨 Generated JSON Schema
+## Generated JSON Schema
 
 ```json
 {
-  "clientName": "Inditech × AtliQ AI Strategy Canvas",
+  "clientName": "Client x AtliQ",
   "sections": [
     {
       "id": "phase-1",
-      "title": "High-Level Strategic Alignment",
-      "description": "Context text here...",
+      "title": "Strategic Discovery",
+      "description": "Understanding your business landscape.",
       "phase": 1,
       "color": "blue",
       "questions": [
         {
           "id": "q1",
-          "label": "Mission & Vision Alignment",
-          "description": "What are your core mission...",
+          "label": "Vision & Mission",
+          "description": "What are your core strategic goals?",
           "icon": "Compass",
-          "componentType": "textarea",
+          "componentType": "radio-card",
+          "options": ["Market Expansion", "Market Deepening", "Diversification", "Consolidation"],
           "placeholder": "Share your thoughts...",
-          "reasoning": "This ensures that...",
+          "reasoning": "Understanding direction aligns AI strategy.",
           "minHeight": 120,
           "required": true
         },
         {
           "id": "q2",
-          "label": "Monetization Strategy",
-          "componentType": "radio-card",
-          "options": [
-            {
-              "value": "premium",
-              "label": "Premium Tier",
-              "description": "High-end offering"
-            }
-          ]
+          "label": "Budget Range",
+          "description": "What percentage of revenue goes to tech?",
+          "componentType": "slider",
+          "sliderConfig": {
+            "min": 0, "max": 30, "step": 0.5, "unit": "%"
+          }
         }
       ]
     }
   ],
   "metadata": {
-    "generatedAt": "auto",
-    "parserVersion": "2.0",
-    "stats": {"textarea": 10, "radio-card": 5}
+    "generatedAt": "2026-02-14T00:00:00Z",
+    "parserVersion": "4.0",
+    "stats": {"textarea": 5, "radio-card": 3, "slider": 2}
   }
 }
 ```
 
 ---
 
-## 🔧 Deploying Your Canvas
+## Usage Methods
 
-### Step 1: Generate Config
+### 1. Web Builder (Recommended)
+Navigate to `/builder`, paste text, click Parse, then Deploy.
 
+### 2. REST API
 ```bash
+curl -X POST $API_URL/api/parse \
+  -H "Content-Type: application/json" \
+  -d '{"raw_text": "Phase 1: Title\n1. Question: Text...", "client_name": "My Client"}'
+```
+
+### 3. CLI Tool
+```bash
+cd /app/backend
 python3 generate_canvas.py my_questions.txt output.json
+python3 generate_canvas.py --interactive  # Paste text, Ctrl+D to finish
 ```
-
-### Step 2: Replace Config File
-
-```bash
-cp output.json /app/backend/canvas_config.json
-```
-
-### Step 3: Restart Backend
-
-```bash
-sudo supervisorctl restart backend
-```
-
-### Step 4: View in Browser
-
-Your new canvas will automatically render at the root URL!
 
 ---
 
-## 🎛️ Advanced Usage
+## Adding New Component Types
 
-### Adding Custom Component Types
-
-1. Define the component in `DynamicInput.jsx`
-2. Add inference rule in `parser.py`:
-
+1. **Update parser** (`parser.py`):
 ```python
 self.component_rules.append((
-    {'slider', 'range', 'scale'},  # keywords
-    'slider'  # component type
+    {'file', 'upload', 'attachment'},
+    'file-upload'
 ))
 ```
 
-### Custom Icon Mapping
-
-```python
-self.icon_mapping['custom_term'] = 'CustomIcon'
-```
-
-### Modifying Phase Colors
-
-```python
-self.phase_colors = {
-    1: 'blue',
-    2: 'purple',
-    3: 'green',
-    4: 'blue',
-    5: 'amber',
-    6: 'red'  # Add more phases
+2. **Update DynamicInput** (`DynamicInput.jsx`):
+```jsx
+if (question.componentType === 'file-upload') {
+  return <FileUpload question={question} value={value} onChange={handleChange} />;
 }
 ```
 
 ---
 
-## 🧪 Testing the Parser
-
-### Test with Sample Text
-
-```bash
-cd /app/backend
-python3 parser.py
-```
-
-### Test via API
-
-```bash
-API_URL=$(grep REACT_APP_BACKEND_URL /app/frontend/.env | cut -d '=' -f2)
-
-curl -X POST "$API_URL/api/parse" \
-  -H "Content-Type: application/json" \
-  -d @sample_request.json
-```
-
-### Validate Generated JSON
-
-```bash
-python3 -m json.tool canvas_config.json
-```
-
----
-
-## 📊 Component Type Reference
-
-### 1. Textarea (`textarea`)
-
-**Use for**: Free-form text responses, descriptions, explanations
-
-```json
-{
-  "componentType": "textarea",
-  "minHeight": 120,
-  "placeholder": "Share your thoughts..."
-}
-```
-
-### 2. Radio Card (`radio-card`)
-
-**Use for**: Single-choice selection with descriptions
-
-```json
-{
-  "componentType": "radio-card",
-  "options": [
-    {
-      "value": "option1",
-      "label": "Option 1",
-      "description": "Details about this choice"
-    }
-  ]
-}
-```
-
-### 3. Multi-Select (`multi-select`)
-
-**Use for**: Multiple choice with tag chips
-
-```json
-{
-  "componentType": "multi-select",
-  "options": [
-    "Adoption rate",
-    "Revenue growth",
-    "Customer satisfaction"
-  ]
-}
-```
-
----
-
-## 🎯 Best Practices
-
-### Writing Good Questionnaires
-
-1. **Clear Phase Titles**: Use descriptive phase names
-2. **Numbered Questions**: Always start with `1.`, `2.`, etc.
-3. **Add Reasoning**: Explain why each question matters
-4. **Consistent Formatting**: Follow the same pattern throughout
-5. **Explicit Options**: When you want radio/multi-select, list options clearly
-
-### Example of Good Format
-
-✅ **Good**:
-```
-Phase 1: Strategic Alignment
-Context: Brief explanation of phase purpose.
-
-1. Mission Statement: What is your core mission?
-
-Reasoning: This helps us understand your goals.
-```
-
-❌ **Bad**:
-```
-Phase 1
-
-Question about mission
-Why this matters
-```
-
----
-
-## 🔍 Troubleshooting
-
-### Parser Not Detecting Questions?
-
-- Ensure questions start with `1.`, `2.`, etc.
-- Check for proper spacing after numbers
-- Verify Phase headers match pattern: `Phase X: Title`
-
-### Wrong Component Type?
-
-- Add keywords that trigger the desired type
-- Or manually edit the JSON after generation
-- Or add custom inference rules
-
-### Icons Not Matching?
-
-- Check the `icon_mapping` dictionary in `parser.py`
-- Add custom mappings for your keywords
-- All Lucide React icons are available
-
----
-
-## 📚 File Structure
-
-```
-/app/backend/
-├── parser.py                 # Core parsing logic
-├── generate_canvas.py        # CLI tool
-├── canvas_config.json        # Active configuration
-├── server.py                 # FastAPI backend
-└── sample_questions.txt      # Example input
-
-/app/frontend/src/
-├── pages/
-│   └── CanvasEngine.jsx      # Main dynamic engine
-├── components/canvas/
-│   ├── ProgressBar.jsx       # Fixed header with progress
-│   ├── SectionHeader.jsx     # Phase headers
-│   ├── QuestionCard.jsx      # Question container
-│   └── DynamicInput.jsx      # Input type router
-├── hooks/
-│   └── useCanvasState.js     # State management + auto-save
-└── App.js                    # Root component
-```
-
----
-
-## 🌟 Features
-
-- ✅ **Zero Manual Coding**: Paste questions → Get interactive UI
-- ✅ **Auto-Save**: Responses saved to MongoDB every 800ms
-- ✅ **Progress Tracking**: Real-time completion percentage
-- ✅ **Responsive Design**: Works on mobile, tablet, desktop
-- ✅ **Dark Theme**: Brand-compliant AtliQ design system
-- ✅ **Type Inference**: Smart detection of input types
-- ✅ **Icon Mapping**: Automatic icon assignment
-- ✅ **Strategic Snapshot**: Auto-generated summary at bottom
-
----
-
-## 🔮 Future Enhancements
-
-1. **Conditional Logic**: Show Q5 only if Q4 = "Yes"
-2. **Validation Rules**: Required fields, min/max length
-3. **Export Features**: PDF export of completed canvas
-4. **Multi-language**: Support for non-English questionnaires
-5. **AI-Powered Parsing**: Use LLM for even smarter inference
-6. **Version History**: Track changes to canvas over time
-7. **Collaborative Editing**: Multiple users editing simultaneously
-
----
-
-## 📞 Support
-
-For issues or questions:
-- Check this README first
-- Review generated JSON for correctness
-- Test parser with sample data
-- Check backend logs: `tail -f /var/log/supervisor/backend.err.log`
-
----
-
-**Built with ❤️ by AtliQ Technologies**
-
-*Powered by React, FastAPI, MongoDB, and Intelligent Parsing*
+**Parser Version**: 4.0 (self-learning)
+**Last Updated**: February 2026
