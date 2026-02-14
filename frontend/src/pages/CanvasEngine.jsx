@@ -132,7 +132,7 @@ export const CanvasEngine = () => {
 
   return (
     <div className="min-h-screen" data-testid="canvas-engine">
-      <AppHeader showBackToDashboard={!!canvasId} />
+      <AppHeader />
 
       {/* Inline Progress Bar - below header */}
       <div className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border" data-testid="progress-bar">
