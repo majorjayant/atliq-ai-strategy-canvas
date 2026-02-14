@@ -3,7 +3,7 @@
 ## 🚀 Getting Started (3 Steps)
 
 ### Step 1: Open the Builder
-Visit: **https://strategy-canvas-3.preview.emergentagent.com/builder**
+Visit: **https://canvas-generator-1.preview.emergentagent.com/builder**
 
 ### Step 2: Write Your Questionnaire
 

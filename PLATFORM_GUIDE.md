@@ -15,7 +15,7 @@ You now have a **complete SaaS platform** for managing multiple strategy canvase
 | **Canvas View** | `/canvas/:id` | Fill out a specific canvas |
 | **Responses** | `/canvas/:id/responses` | View & export responses |
 
-**Live URL**: https://strategy-canvas-3.preview.emergentagent.com
+**Live URL**: https://canvas-generator-1.preview.emergentagent.com
 
 ---
 
