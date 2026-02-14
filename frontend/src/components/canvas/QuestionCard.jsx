@@ -2,11 +2,11 @@ import React from 'react';
 import * as LucideIcons from 'lucide-react';
 import { DynamicInput } from './DynamicInput';
 
-export const QuestionCard = ({ question, value, onChange, readOnly = false }) => {
+export const QuestionCard = ({ question, value, onChange, onFocus, readOnly = false }) => {
   const IconComponent = LucideIcons[question.icon] || LucideIcons.HelpCircle;
   
   return (
-    <div data-testid={`question-inner-${question.id}`}>
+    <div data-testid={`question-inner-${question.id}`} onFocus={onFocus}>
       <div className="flex items-start gap-3 mb-3">
         <IconComponent className="w-5 h-5 text-primary flex-shrink-0 mt-1" />
         <div className="flex-1">
