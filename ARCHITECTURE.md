@@ -1,478 +1,357 @@
-# Strategy Canvas Generator - System Architecture
+# System Architecture — Strategy Canvas Generator v3.0
 
-## \ud83c\udfdb\ufe0f Architecture Overview
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                     USER INPUT                              │
-│            Raw Text Questionnaire (.txt)                    │
-└─────────────────────────────────────────────────────────────┘
-                          │
-                          ▼
-┌─────────────────────────────────────────────────────────────┐
-│                  PARSER LAYER (Python)                      │
-│                                                             │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │ parser.py - StrategyCanvasParser Class              │  │
-│  │                                                      │  │
-│  │  • Pattern Recognition (Regex)                      │  │
-│  │  • Component Type Inference (Keyword-based)         │  │
-│  │  • Icon Mapping (Dictionary lookup)                 │  │
-│  │  • Options Extraction (Pattern matching)            │  │
-│  │  • Self-learning (Statistics tracking)              │  │
-│  └──────────────────────────────────────────────────────┘  │
-│                                                             │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │ generate_canvas.py - CLI Tool                       │  │
-│  │                                                      │  │
-│  │  • File-based input                                 │  │
-│  │  • Interactive mode                                 │  │
-│  │  • Output formatting                                │  │
-│  └──────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────┘
-                          │
-                          ▼
-┌─────────────────────────────────────────────────────────────┐
-│               STRUCTURED JSON CONFIG                        │
-│         {sections: [{questions: [...]}]}                    │
-└─────────────────────────────────────────────────────────────┘
-                          │
-                          ▼
-┌─────────────────────────────────────────────────────────────┐
-│              BACKEND API (FastAPI)                          │
-│                                                             │
-│  GET  /api/canvas/config      → Load configuration         │
-│  POST /api/parse              → Parse raw text             │
-│  POST /api/canvas/save        → Save user responses        │
-│  GET  /api/canvas/:id         → Get saved state            │
-└─────────────────────────────────────────────────────────────┘
-                          │
-                          ▼
-┌─────────────────────────────────────────────────────────────┐
-│           DATABASE (MongoDB)                                │
-│                                                             │
-│  Collection: canvas_states                                  │
-│  {                                                          │
-│    canvas_id: "unique-id",                                  │
-│    client_name: "Client Name",                              │
-│    answers: { q1: "...", q2: [...], ... }                   │
-│  }                                                          │
-└─────────────────────────────────────────────────────────────┘
-                          │
-                          ▼
-┌─────────────────────────────────────────────────────────────┐
-│          FRONTEND (React)                                   │
-│                                                             │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │ CanvasEngine.jsx - Main Orchestrator                │  │
-│  │                                                      │  │
-│  │  • Loads JSON config via API                        │  │
-│  │  • Maps sections → React components                 │  │
-│  │  • Manages rendering lifecycle                      │  │
-│  └──────────────────────────────────────────────────────┘  │
-│                                                             │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │ Components Layer                                     │  │
-│  │                                                      │  │
-│  │  • ProgressBar.jsx      → Fixed header              │  │
-│  │  • SectionHeader.jsx    → Phase badges & titles     │  │
-│  │  • QuestionCard.jsx     → Question container        │  │
-│  │  • DynamicInput.jsx     → Input type router         │  │
-│  └──────────────────────────────────────────────────────┘  │
-│                                                             │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │ State Management                                     │  │
-│  │                                                      │  │
-│  │  • useCanvasState hook                              │  │
-│  │  • Auto-save with 800ms debounce                    │  │
-│  │  • Real-time progress calculation                   │  │
-│  └──────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────┘
-                          │
-                          ▼
-┌─────────────────────────────────────────────────────────────┐
-│                  RENDERED UI                                │
-│                                                             │
-│  🎨 Dark theme with purple accents                          │
-│  📱 Fully responsive (mobile, tablet, desktop)              │
-│  💾 Auto-saving to database                                 │
-│  📊 Real-time progress tracking                             │
-│  ✨ Smooth animations and transitions                       │
-└─────────────────────────────────────────────────────────────┘
-```
-
----
-
-## 🔄 Data Flow
-
-### 1. Canvas Generation Flow
+## High-Level Architecture
 
 ```
-Raw Text Input
-      │
-      ▼
-  [Parser]
-      │
-      ├─→ Pattern Recognition
-      ├─→ Component Type Inference
-      ├─→ Icon Mapping
-      └─→ Options Extraction
-      │
-      ▼
-  JSON Config
-      │
-      ▼
-  canvas_config.json
-      │
-      ▼
-  Backend serves via API
-      │
-      ▼
-  React loads and renders
-```
-
-### 2. User Interaction Flow
-
-```
-User types in input
-      │
-      ▼
-  onChange event
-      │
-      ▼
-  updateField(id, value)
-      │
-      ▼
-  Update local state
-      │
-      ▼
-  Trigger 800ms debounce
-      │
-      ▼
-  POST /api/canvas/save
-      │
-      ▼
-  Save to MongoDB
-      │
-      ▼
-  Update progress bar
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                           CLIENT LAYER                                       │
+│                                                                              │
+│  ┌────────────┐  ┌──────────────┐  ┌──────────────────────────────────────┐ │
+│  │ Dashboard   │  │ Canvas       │  │ Canvas Engine (Real-Time)            │ │
+│  │ /           │  │ Builder      │  │ /canvas/:id                         │ │
+│  │             │  │ /builder     │  │                                      │ │
+│  │ • List all  │  │ • Paste text │  │ • WebSocket live sync               │ │
+│  │ • Search    │  │ • Parse      │  │ • 10+ dynamic input types           │ │
+│  │ • Stats     │  │ • Deploy     │  │ • Typing indicators                 │ │
+│  │ • Delete    │  │              │  │ • Online presence                   │ │
+│  │ • Share     │  │              │  │ • Strategic snapshot                │ │
+│  └────────────┘  └──────────────┘  └──────────────────────────────────────┘ │
+│         │                │                        │          │               │
+│      HTTP GET        HTTP POST               WebSocket    HTTP (fallback)   │
+└─────────┼────────────────┼────────────────────────┼──────────┼───────────────┘
+          │                │                        │          │
+          ▼                ▼                        ▼          ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                        API GATEWAY LAYER                                     │
+│                                                                              │
+│  FastAPI Application (port 8001)                                             │
+│                                                                              │
+│  ┌─── REST API Router (/api) ────────────────────────────────────────────┐  │
+│  │ GET  /canvases          List canvases                                 │  │
+│  │ POST /canvases          Create canvas                                 │  │
+│  │ GET  /canvases/:id      Get canvas                                    │  │
+│  │ DEL  /canvases/:id      Delete canvas                                 │  │
+│  │ POST /parse             Parse raw text                                │  │
+│  │ POST /canvas/deploy     Deploy parsed canvas                          │  │
+│  │ POST /canvas/save       Save answers (HTTP)                           │  │
+│  │ GET  /canvas/:id        Get saved answers                             │  │
+│  │ POST /parser/feedback   Submit corrections                            │  │
+│  │ GET  /parser/rules      Get learned rules                             │  │
+│  └───────────────────────────────────────────────────────────────────────┘  │
+│                                                                              │
+│  ┌─── WebSocket Endpoint ────────────────────────────────────────────────┐  │
+│  │ WS /api/ws/canvas/:id                                                 │  │
+│  │                                                                       │  │
+│  │ ConnectionManager                                                     │  │
+│  │  ├── rooms: Dict[canvas_id, Set[WebSocket]]                          │  │
+│  │  ├── user_info: Dict[canvas_id, Dict[ws, {user_id, connected_at}]]  │  │
+│  │  ├── connect(ws, canvas_id, user_id)                                 │  │
+│  │  ├── disconnect(ws, canvas_id)                                       │  │
+│  │  ├── broadcast_field_update(canvas_id, sender, field, value, uid)    │  │
+│  │  ├── broadcast_typing(canvas_id, sender, field_id, uid)              │  │
+│  │  └── _broadcast_presence(canvas_id)                                  │  │
+│  └───────────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────────────┘
+          │                │                        │
+          ▼                ▼                        ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                       BUSINESS LOGIC LAYER                                   │
+│                                                                              │
+│  ┌─── Self-Learning Parser ──────────────────────────────────────────────┐  │
+│  │ parser.py — StrategyCanvasParser                                      │  │
+│  │                                                                       │  │
+│  │ 1. Phase Detection (regex: "Phase N: Title")                         │  │
+│  │ 2. Question Extraction (regex: "N. Label: Description")              │  │
+│  │ 3. Component Inference (keyword → component type)                    │  │
+│  │    ├── textarea (default)                                            │  │
+│  │    ├── radio-card (options detected)                                 │  │
+│  │    ├── multi-select ("select all", "multiple")                       │  │
+│  │    ├── slider (%, budget, ELO, minutes)                              │  │
+│  │    ├── tagify (tags, list, specify)                                  │  │
+│  │    ├── date-range (date, timeline, when)                             │  │
+│  │    ├── dropdown (choose, pick one)                                   │  │
+│  │    └── likert (rate, scale, 1-5)                                     │  │
+│  │ 4. Slider Preset Detection                                           │  │
+│  │    ├── percentage (0-100, step 5, unit %)                            │  │
+│  │    ├── fee (0-30, step 0.5, unit %)                                  │  │
+│  │    ├── minutes (0-120, step 5, unit min)                             │  │
+│  │    ├── elo (0-3000, step 50, unit ELO)                               │  │
+│  │    ├── dollar (0-1M, step 10K, unit $)                               │  │
+│  │    ├── sensitivity (1-5, Conservative→Aggressive)                    │  │
+│  │    └── ratio (0-10, step 0.1)                                        │  │
+│  │ 5. Options Extraction (A) B) C) or comma-separated)                  │  │
+│  │ 6. Icon Mapping (keyword → Lucide icon name)                        │  │
+│  │ 7. Feedback Loop (corrections → updated rules)                       │  │
+│  └───────────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────────────┘
+          │
+          ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                      DATABASE LAYER (MongoDB)                                │
+│                                                                              │
+│  ┌── canvases ──────────┐  ┌── canvas_states ──────┐  ┌── parser_rules ──┐ │
+│  │ id                    │  │ canvas_id              │  │ type: "learned"  │ │
+│  │ client_name           │  │ client_name            │  │ component_       │ │
+│  │ config (JSON)         │  │ answers (JSON)         │  │   overrides      │ │
+│  │ section_count         │  │ updated_at             │  │ icon_overrides   │ │
+│  │ question_count        │  └────────────────────────┘  └──────────────────┘ │
+│  │ has_response          │                                                   │
+│  │ completion_percentage │  ┌── parser_learning_log ─┐  ┌── parser_        │ │
+│  │ is_online             │  │ canvas_id               │  │  feedback_log ──┐│ │
+│  │ last_activity         │  │ client_name             │  │ canvas_id       ││ │
+│  │ created_at            │  │ component_types_used    │  │ corrections     ││ │
+│  └───────────────────────┘  │ timestamp               │  │ learned         ││ │
+│                              └─────────────────────────┘  └────────────────┘│ │
+└──────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 🧩 Component Hierarchy
+## Real-Time Collaborative Editing Architecture
+
+### WebSocket Connection Flow
+
+```
+Browser A                    FastAPI Server                    Browser B
+    │                              │                               │
+    │── ws://host/api/ws/          │                               │
+    │   canvas/{canvas_id} ──────▶│                               │
+    │                              │── Verify canvas exists        │
+    │                              │── manager.connect(ws, id)     │
+    │◀── {type: "presence",        │                               │
+    │     online_count: 1} ────────│                               │
+    │◀── {type: "connected",       │                               │
+    │     user_id: "user-abc"} ────│                               │
+    │                              │                               │
+    │                              │◀── ws://host/api/ws/          │
+    │                              │    canvas/{canvas_id} ────────│
+    │                              │── manager.connect(ws, id)     │
+    │◀── {type: "presence",        │                               │
+    │     online_count: 2} ────────│──▶ {type: "presence",         │
+    │                              │     online_count: 2} ────────▶│
+    │                              │──▶ {type: "connected",        │
+    │                              │     user_id: "user-def"} ────▶│
+```
+
+### Field-Level Sync Flow
+
+```
+Browser A edits Q3              Server                      Browser B
+    │                              │                               │
+    │── {type: "field_update",     │                               │
+    │    field_id: "q3",           │                               │
+    │    value: "New text"} ──────▶│                               │
+    │                              │── db.canvas_states.update_one │
+    │                              │   ($set: {"answers.q3": ...}) │
+    │                              │── db.canvases.update_one      │
+    │                              │   (completion_percentage)     │
+    │                              │                               │
+    │                              │──▶ {type: "field_update",     │
+    │                              │     field_id: "q3",           │
+    │                              │     value: "New text",        │
+    │                              │     user_id: "user-abc"} ────▶│
+    │                              │                               │
+    │                              │     Browser B updates Q3      │
+    │                              │     in local state instantly  │
+```
+
+### Design Decisions
+
+| Decision | Choice | Why |
+|----------|--------|-----|
+| Sync granularity | Field-level | Minimizes data transfer, avoids full-form overwrites |
+| Persistence | Server-side on every update | No data loss on disconnects |
+| Conflict resolution | Last-write-wins per field | Simple, works for typical use. Fields are independent. |
+| Reconnection | Auto-reconnect after 2s | Handles network blips gracefully |
+| Fallback | HTTP auto-save (800ms debounce) | Works even when WebSocket fails |
+| User identity | Server-assigned random ID | No auth required, anonymous collaboration |
+
+---
+
+## Self-Learning Parser Deep Dive
+
+### Learning Cycle
+
+```
+┌────────────────────┐
+│  1. User pastes    │
+│     raw text       │──────┐
+└────────────────────┘      │
+                             ▼
+                   ┌──────────────────┐
+                   │ 2. Parser reads   │
+                   │    learned rules  │◀────────────────────┐
+                   │    from MongoDB   │                     │
+                   └──────────────────┘                     │
+                             │                               │
+                             ▼                               │
+                   ┌──────────────────┐                     │
+                   │ 3. Parse text     │                     │
+                   │    with rules +   │                     │
+                   │    keyword logic   │                     │
+                   └──────────────────┘                     │
+                             │                               │
+                             ▼                               │
+                   ┌──────────────────┐                     │
+                   │ 4. Generate JSON  │                     │
+                   │    config         │                     │
+                   └──────────────────┘                     │
+                             │                               │
+                             ▼                               │
+                   ┌──────────────────┐                     │
+                   │ 5. Deploy canvas  │                     │
+                   │    & log to       │─────────────────────┘
+                   │    learning_log   │    (stores raw_text +
+                   └──────────────────┘     generated_config)
+                             │
+                             ▼
+                   ┌──────────────────┐
+                   │ 6. User submits   │
+                   │    corrections    │───────────────────────┐
+                   │    (optional)     │                       │
+                   └──────────────────┘                       │
+                                                               ▼
+                                                    ┌──────────────────┐
+                                                    │ 7. Update        │
+                                                    │    parser_rules  │
+                                                    │    collection    │
+                                                    └──────────────────┘
+```
+
+### Slider Preset Configuration
+
+| Preset | Min | Max | Step | Unit | Labels |
+|--------|-----|-----|------|------|--------|
+| percentage | 0 | 100 | 5 | % | — |
+| fee | 0 | 30 | 0.5 | % | — |
+| minutes | 0 | 120 | 5 | min | — |
+| elo | 0 | 3000 | 50 | ELO | — |
+| dollar | 0 | 1,000,000 | 10,000 | $ | — |
+| sensitivity | 1 | 5 | 1 | — | 1:Conservative, 5:Aggressive |
+| ratio | 0 | 10 | 0.1 | — | — |
+
+---
+
+## Component Hierarchy
 
 ```
 App.js
-  └── BrowserRouter
-        └── CanvasEngine
-              ├── ProgressBar
-              │     ├── Progress (shadcn/ui)
-              │     ├── Users Icon
-              │     └── Save Status
-              │
-              ├── Hero Section
-              │     ├── Logo
-              │     ├── Title
-              │     └── Subtitle
-              │
-              ├── Section (repeated)
-              │     ├── SectionHeader
-              │     │     ├── Badge
-              │     │     ├── Title
-              │     │     └── Description
-              │     │
-              │     └── QuestionCard (repeated)
-              │           ├── Icon
-              │           ├── Label
-              │           ├── Description
-              │           ├── DynamicInput
-              │           │     ├── Textarea
-              │           │     ├── RadioCard
-              │           │     └── MultiSelect
-              │           │
-              │           └── Reasoning Block
-              │
-              ├── Strategic Snapshot
-              │     └── Summary Cards
-              │
-              └── Footer
+├── BrowserRouter
+│   ├── Route "/" → Dashboard
+│   │   ├── AppHeader (centered logo)
+│   │   ├── Stats Cards (total, completed, avg questions, active)
+│   │   ├── Search Bar
+│   │   ├── Canvas Cards (list)
+│   │   │   ├── Online Status Badge
+│   │   │   ├── Stats (phases, questions, completion %)
+│   │   │   ├── Copy Link Button
+│   │   │   ├── View Canvas Button
+│   │   │   └── Delete Button + AlertDialog
+│   │   └── Empty State
+│   │
+│   ├── Route "/builder" → CanvasBuilder
+│   │   ├── AppHeader
+│   │   ├── Text Input Area
+│   │   ├── Parse Button → POST /api/parse
+│   │   ├── Preview
+│   │   └── Deploy Button → POST /api/canvas/deploy
+│   │
+│   └── Route "/canvas/:id" → CanvasEngine
+│       ├── AppHeader
+│       ├── Progress Bar (sticky)
+│       │   ├── Progress component
+│       │   ├── Online Count (WebSocket-powered)
+│       │   └── Connection Status (Live / Saved / Saving)
+│       ├── Hero Section
+│       │   ├── Canvas Title
+│       │   ├── Stats (questions x phases)
+│       │   ├── Share Link Button
+│       │   └── View/Edit Toggle
+│       ├── Sections (repeated)
+│       │   ├── SectionHeader (phase badge, title, description)
+│       │   └── QuestionCard (repeated)
+│       │       ├── Typing Indicator (WebSocket)
+│       │       ├── Icon + Label
+│       │       ├── Description
+│       │       ├── DynamicInput (dispatches to correct component)
+│       │       │   ├── Textarea
+│       │       │   ├── RadioCard
+│       │       │   ├── MultiSelect
+│       │       │   ├── TagifyInput
+│       │       │   ├── SliderInput
+│       │       │   ├── LikertInput
+│       │       │   ├── DateRangeInput
+│       │       │   ├── DropdownInput
+│       │       │   └── ReadOnlyValue (view mode)
+│       │       └── Reasoning Block
+│       ├── Strategic Snapshot (auto-summary)
+│       └── CanvasFooter
+│
+├── Toaster (sonner)
+└── ErrorBoundary
 ```
 
 ---
 
-## 🎯 Parser Decision Tree
+## Frontend State Management
+
+### useCollaborativeCanvas Hook
 
 ```
-                    [Raw Text Input]
-                          │
-                          ▼
-            ┌─────────────────────────┐
-            │ Match "Phase X: Title"? │
-            └─────────────────────────┘
-                    Yes │      No
-                        ▼       └─→ Skip line
-            ┌─────────────────────────┐
-            │  Create New Section     │
-            │  - Assign color         │
-            │  - Extract description  │
-            └─────────────────────────┘
-                          │
-                          ▼
-            ┌─────────────────────────┐
-            │ Match "1. Label: Text"? │
-            └─────────────────────────┘
-                    Yes │      No
-                        ▼       └─→ Continue
-            ┌─────────────────────────┐
-            │  Create Question        │
-            └─────────────────────────┘
-                          │
-                          ▼
-            ┌─────────────────────────────────┐
-            │ Infer Component Type            │
-            └─────────────────────────────────┘
-                          │
-        ┌─────────────────┼─────────────────┐
-        ▼                 ▼                 ▼
-  [Textarea]      [Radio Card]      [Multi-Select]
-        │                 │                 │
-  Keywords:        Keywords:         Keywords:
-  - alignment      - strategy        - metrics
-  - vision         - monetization    - challenges
-  - mission        - protocol        - features
-  - goals          - approach        - constraints
-        │                 │                 │
-        └─────────────────┴─────────────────┘
-                          │
-                          ▼
-            ┌─────────────────────────┐
-            │  Map Icon (keyword)     │
-            │  - mission → Compass    │
-            │  - metrics → BarChart3  │
-            │  - data → Database      │
-            └─────────────────────────┘
-                          │
-                          ▼
-            ┌─────────────────────────┐
-            │ Extract Options?        │
-            │ - Look for "Options:"   │
-            │ - Look for "A), B), C)" │
-            └─────────────────────────┘
-                          │
-                          ▼
-            ┌─────────────────────────┐
-            │ Extract Reasoning       │
-            │ - Match "Reasoning:"    │
-            └─────────────────────────┘
-                          │
-                          ▼
-                  [Question Object]
+┌─────────────────────────────────────────────────────┐
+│ useCollaborativeCanvas(canvasId, clientName)          │
+│                                                       │
+│ State:                                                │
+│  ├── state: {}           // Field answers             │
+│  ├── onlineCount: 0      // Live user count           │
+│  ├── typingFields: {}    // {fieldId: userId}         │
+│  ├── wsConnected: false  // Connection status         │
+│  └── myUserId: null      // Assigned user ID          │
+│                                                       │
+│ Effects:                                              │
+│  ├── Load initial state from GET /api/canvas/:id     │
+│  └── Open WebSocket to /api/ws/canvas/:id            │
+│       ├── on "connected" → set myUserId              │
+│       ├── on "presence"  → set onlineCount, users    │
+│       ├── on "field_update" → merge into state       │
+│       └── on "typing"   → set typingFields (2s TTL)  │
+│                                                       │
+│ Actions:                                              │
+│  ├── updateField(id, val)  → setState + WS send      │
+│  ├── sendTyping(fieldId)   → WS send typing          │
+│  ├── getFieldValue(id)     → state[id]               │
+│  └── getCompletionPercentage(total) → computed       │
+└─────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 🔑 Key Design Decisions
+## Security Considerations
 
-### 1. Why Rule-Based Over AI?
-
-**Chosen**: Rule-based parsing with keyword detection
-**Why**:
-- ✅ **Predictable**: Same input → same output
-- ✅ **Fast**: No API calls, instant parsing
-- ✅ **No API Keys**: Works offline
-- ✅ **Self-Learning**: Can update rules based on feedback
-- ✅ **Debuggable**: Clear logic, easy to fix
-
-**Alternative**: LLM-based parsing
-**Drawbacks**:
-- ❌ Requires API keys
-- ❌ Slower (network latency)
-- ❌ Non-deterministic
-- ❌ Cost per parse
-
-### 2. Why JSON Config Over Database Schema?
-
-**Chosen**: JSON configuration file
-**Why**:
-- ✅ **Flexibility**: Easy to add/remove questions
-- ✅ **Version Control**: Can track changes in Git
-- ✅ **Portable**: Easy to share between environments
-- ✅ **Human-Readable**: Easy to review and edit
-
-**Alternative**: Relational database with 50+ columns
-**Drawbacks**:
-- ❌ Schema changes require migrations
-- ❌ Hard to add new questions dynamically
-- ❌ Not portable
-
-### 3. Why Dynamic Components Over Hard-Coded?
-
-**Chosen**: Single `DynamicInput` component with type routing
-**Why**:
-- ✅ **Scalable**: Add new types without changing parent
-- ✅ **Maintainable**: Single source of truth
-- ✅ **Reusable**: Works for any canvas
-
-**Alternative**: Hard-coded components per question
-**Drawbacks**:
-- ❌ Requires code changes for new questions
-- ❌ Not scalable
-- ❌ Defeats the purpose of the generator
+| Layer | Protection |
+|-------|-----------|
+| Input validation | Parser uses regex patterns, never eval/exec |
+| Database | MongoDB BSON storage prevents injection |
+| CORS | Configurable `CORS_ORIGINS` in backend |
+| WebSocket | Canvas existence verified before connection |
+| File access | All file ops are server-side only |
+| Serialization | `_id` excluded from all MongoDB responses |
 
 ---
 
-## 🛠️ Extension Points
+## Performance Characteristics
 
-### Adding New Component Types
-
-**Example**: Adding a Date Picker
-
-1. **Update Parser** (`parser.py`):
-```python
-self.component_rules.append((
-    {'date', 'deadline', 'schedule'},
-    'date-picker'
-))
-```
-
-2. **Update DynamicInput** (`DynamicInput.jsx`):
-```jsx
-if (question.componentType === 'date-picker') {
-  return (
-    <input
-      type=\"date\"
-      value={value || ''}
-      onChange={(e) => handleChange(e.target.value)}
-      className=\"input-canvas\"
-    />
-  );
-}
-```
-
-### Adding Conditional Logic
-
-**Example**: Show Q5 only if Q4 = \"Premium\"
-
-1. **Add to JSON Config**:
-```json
-{
-  \"id\": \"q5\",
-  \"conditional\": {
-    \"dependsOn\": \"q4\",
-    \"value\": \"Premium\"
-  }
-}
-```
-
-2. **Update QuestionCard**:
-```jsx
-// In CanvasEngine.jsx
-{section.questions.map((question) => {
-  if (question.conditional) {
-    const depValue = getFieldValue(question.conditional.dependsOn);
-    if (depValue !== question.conditional.value) return null;
-  }
-  return <QuestionCard key={question.id} ... />;
-})}
-```
+| Operation | Time | Notes |
+|-----------|------|-------|
+| Parse 20 questions | ~50ms | O(n) linear, no network call |
+| WebSocket message relay | <5ms | In-memory broadcast |
+| Field persistence (WS) | ~10ms | Single MongoDB $set operation |
+| Canvas render | ~200ms | React with 10+ component types |
+| WebSocket reconnect | 2s delay | Auto-reconnect on disconnect |
+| Typing indicator TTL | 2s | Auto-clears if no new typing |
 
 ---
 
-## 📊 Performance Characteristics
-
-| Operation | Time | Scalability |
-|-----------|------|-------------|
-| Parse 20 questions | ~50ms | O(n) linear |
-| Render canvas | ~200ms | O(n) linear |
-| Auto-save (debounced) | 800ms + 50ms API | Constant |
-| Progress calculation | <1ms | O(n) linear |
-| Load config from API | ~100ms | Constant |
-
----
-
-## 🔒 Security Considerations
-
-1. **Input Validation**: Parser validates all regex patterns
-2. **JSONB Storage**: MongoDB stores user answers in JSONB (safe from injection)
-3. **No Code Execution**: Parser never uses `eval()` or `exec()`
-4. **CORS Protection**: Backend enforces CORS policy
-5. **No Direct File Access**: All file operations are server-side only
-
----
-
-## 🧪 Testing Strategy
-
-### Parser Testing
-```bash
-# Unit tests for parser
-cd /app/backend
-python3 -m pytest test_parser.py
-
-# Test with various inputs
-python3 parser.py < test_cases/simple.txt
-python3 parser.py < test_cases/complex.txt
-python3 parser.py < test_cases/edge_cases.txt
-```
-
-### Frontend Testing
-- Component tests with React Testing Library
-- Integration tests with Playwright
-- Visual regression tests for design compliance
-
-### API Testing
-```bash
-# Test parse endpoint
-curl -X POST $API_URL/api/parse -d @test_request.json
-
-# Test save endpoint
-curl -X POST $API_URL/api/canvas/save -d @test_state.json
-
-# Test load endpoint
-curl $API_URL/api/canvas/test-canvas-id
-```
-
----
-
-## 📈 Metrics & Monitoring
-
-### Key Metrics to Track
-
-1. **Parser Success Rate**: % of successful parses
-2. **Average Parse Time**: Time to convert text → JSON
-3. **Questions Per Canvas**: Distribution of canvas sizes
-4. **Component Type Distribution**: Which types are most used
-5. **User Completion Rate**: % of questions answered
-6. **Auto-Save Success Rate**: % of successful saves
-7. **Response Time**: API latency
-
----
-
-## 🔮 Roadmap
-
-### Phase 1 (Current) ✅
-- [x] Rule-based parser
-- [x] Dynamic React engine
-- [x] Auto-save functionality
-- [x] Progress tracking
-- [x] 3 component types (textarea, radio-card, multi-select)
-
-### Phase 2 (Next)
-- [ ] Conditional logic (show/hide questions)
-- [ ] Validation rules (required, min/max length)
-- [ ] More component types (date, slider, file upload)
-- [ ] Export to PDF
-- [ ] Multi-language support
-
-### Phase 3 (Future)
-- [ ] AI-powered parsing (hybrid approach)
-- [ ] Collaborative editing (real-time)
-- [ ] Version history & rollback
-- [ ] Analytics dashboard
-- [ ] Template library
-
----
-
-**System Version**: 2.0  
-**Last Updated**: February 2026  
+**System Version**: 3.0 (with WebSocket collaborative editing)
+**Last Updated**: February 2026
 **Maintained By**: AtliQ Technologies
