@@ -440,6 +440,92 @@ async def get_status_checks():
     
     return status_checks
 
+# ─── WebSocket for real-time collaborative editing ───
+@app.websocket("/api/ws/canvas/{canvas_id}")
+async def websocket_canvas(websocket: WebSocket, canvas_id: str):
+    """WebSocket endpoint for real-time collaborative canvas editing."""
+    user_id = f"user-{uuid.uuid4().hex[:8]}"
+
+    # Verify canvas exists
+    canvas = await db.canvases.find_one({"id": canvas_id}, {"_id": 0, "id": 1})
+    if not canvas:
+        await websocket.close(code=4004, reason="Canvas not found")
+        return
+
+    await manager.connect(websocket, canvas_id, user_id)
+
+    # Send the user their assigned ID
+    await websocket.send_text(json.dumps({
+        "type": "connected",
+        "user_id": user_id,
+    }))
+
+    try:
+        while True:
+            data = await websocket.receive_text()
+            msg = json.loads(data)
+
+            if msg.get("type") == "field_update":
+                # Broadcast field change to other clients
+                await manager.broadcast_field_update(
+                    canvas_id, websocket,
+                    msg["field_id"], msg["value"], user_id
+                )
+
+                # Persist the single field to DB (merge into existing answers)
+                await db.canvas_states.update_one(
+                    {"canvas_id": canvas_id},
+                    {
+                        "$set": {
+                            f"answers.{msg['field_id']}": msg["value"],
+                            "updated_at": datetime.now(timezone.utc).isoformat()
+                        },
+                        "$setOnInsert": {
+                            "id": str(uuid.uuid4()),
+                            "canvas_id": canvas_id,
+                            "client_name": msg.get("client_name", ""),
+                        }
+                    },
+                    upsert=True
+                )
+
+                # Update canvas completion
+                state_doc = await db.canvas_states.find_one(
+                    {"canvas_id": canvas_id}, {"_id": 0, "answers": 1}
+                )
+                if state_doc:
+                    answers = state_doc.get("answers", {})
+                    answered = sum(
+                        1 for v in answers.values()
+                        if v and (not isinstance(v, list) or len(v) > 0)
+                    )
+                    total = len(answers)
+                    pct = round((answered / total * 100)) if total > 0 else 0
+                    await db.canvases.update_one(
+                        {"id": canvas_id},
+                        {"$set": {
+                            "has_response": answered > 0,
+                            "completion_percentage": pct,
+                            "last_activity": datetime.now(timezone.utc).isoformat()
+                        }}
+                    )
+
+            elif msg.get("type") == "typing":
+                await manager.broadcast_typing(
+                    canvas_id, websocket,
+                    msg.get("field_id", ""), user_id
+                )
+
+    except WebSocketDisconnect:
+        manager.disconnect(websocket, canvas_id)
+        # Broadcast updated presence after disconnect
+        await manager._broadcast_presence(canvas_id)
+    except Exception as e:
+        logger.error(f"WebSocket error: {str(e)}")
+        manager.disconnect(websocket, canvas_id)
+        await manager._broadcast_presence(canvas_id)
+
+
 # Include the router in the main app
 app.include_router(api_router)
 
