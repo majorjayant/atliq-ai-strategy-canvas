@@ -459,7 +459,7 @@ class StrategyCanvasParser:
         return questions, counter
 
     def _parse_freeform_lines(self, content: str, counter: int) -> Tuple[List[Dict], int]:
-        """Parse non-numbered lines that look like questions."""
+        """Parse non-numbered lines that look like questions (Label: text format or question lines)."""
         questions = []
         lines = content.strip().split('\n')
 
@@ -470,14 +470,12 @@ class StrategyCanvasParser:
                 i += 1
                 continue
 
-            # Check if this line looks like a question or instruction
-            is_question = (
-                '?' in line or
-                ':' in line or
-                re.match(r'^[A-Z]', line)
-            )
+            # Check if this line is a "Label: question/instruction" pattern
+            colon_match = re.match(r'^([A-Za-z][A-Za-z &/\-]{1,50}):\s+(.+)', line)
+            has_question_mark = '?' in line
+            has_colon_label = colon_match is not None
 
-            if is_question:
+            if has_colon_label or has_question_mark:
                 # Gather context (following lines until next question)
                 context_lines = []
                 j = i + 1
@@ -486,8 +484,10 @@ class StrategyCanvasParser:
                     if not next_line:
                         j += 1
                         continue
-                    # Check if next line is a new question
-                    if re.match(r'^\d+\.', next_line) or (len(next_line) > 5 and '?' in next_line and next_line[0].isupper()):
+                    # Check if next line is a new question (has colon label or question mark)
+                    if re.match(r'^[A-Za-z][A-Za-z &/\-]{1,50}:\s+', next_line):
+                        break
+                    if re.match(r'^\d+\.', next_line):
                         break
                     context_lines.append(next_line)
                     j += 1
@@ -495,26 +495,78 @@ class StrategyCanvasParser:
                 context = '\n'.join(context_lines)
                 counter += 1
 
-                label = self._extract_label_from_sentence(line)
+                if has_colon_label:
+                    label = colon_match.group(1).strip()
+                    desc = colon_match.group(2).strip()
+                else:
+                    label = self._extract_label_from_sentence(line)
+                    desc = line.rstrip('?').strip()
+
                 combined = line + ' ' + context
-                comp_type = self._infer_type_from_text(combined, context)
-                options = self._extract_options_from_block(combined)
+                # First try explicit type detection
+                comp_type = self._detect_explicit_type(combined)
+                if not comp_type:
+                    # Then check for options to decide type
+                    options = self._extract_options_from_block(combined)
+                    if options:
+                        comp_type = self._infer_type_with_options(combined.lower(), options)
+                    else:
+                        comp_type = self._infer_type_from_text(combined, context)
+                else:
+                    options = self._extract_options_from_block(combined)
+
+                # Also try to extract inline options from the line itself
+                if not options:
+                    options = self._extract_inline_options(combined)
+                    # Check for bracket-style inline options: [Item1, Item2, Item3]
+                    bracket_match = re.search(r'\[([^\]]+)\]', combined)
+                    if bracket_match:
+                        inner = bracket_match.group(1)
+                        if not re.search(r'\d+\s*:', inner):  # Not a slider range
+                            items = [x.strip().strip('"\'') for x in inner.split(',') if x.strip()]
+                            if len(items) >= 2:
+                                options = items
+
+                # Inline parenthesized options: "(Auto-scale, Static, Serverless)"
+                if not options:
+                    paren_match = re.search(r'\((?:for:\s*)?([^)]+,\s*[^)]+)\)', combined)
+                    if paren_match:
+                        items = [x.strip() for x in paren_match.group(1).split(',') if x.strip()]
+                        if len(items) >= 2:
+                            options = items
+
+                # If we found options but type was textarea, upgrade
+                if options and comp_type == 'textarea':
+                    comp_type = self._infer_type_with_options(combined.lower(), options)
+
+                self.stats[comp_type] += 1
 
                 q_obj = {
                     'id': f'q{counter}',
                     'label': label,
-                    'description': line.rstrip('?').strip(),
-                    'icon': self.infer_icon(label),
+                    'description': desc,
+                    'icon': self.infer_icon(label + ' ' + desc),
                     'componentType': comp_type,
-                    'placeholder': f'Share your thoughts...',
+                    'placeholder': f'Share your thoughts on {label.lower()}...',
                     'reasoning': '',
                     'required': True,
                 }
 
                 if options:
                     q_obj['options'] = options
+
+                # Extract tagify suggestions
+                tagify_sugg = self._extract_tagify_suggestions(combined)
+                if tagify_sugg:
+                    q_obj['options'] = tagify_sugg
                     if comp_type == 'textarea':
-                        q_obj['componentType'] = 'radio-card' if len(options) <= 5 else 'multi-select'
+                        q_obj['componentType'] = 'tagify'
+                        comp_type = 'tagify'
+
+                # Extract slider config
+                if comp_type == 'slider':
+                    slider_cfg = self._extract_inline_slider(combined)
+                    q_obj['sliderConfig'] = slider_cfg or self._infer_slider_config(label, desc)
 
                 self._apply_type_config(q_obj)
                 questions.append(q_obj)
