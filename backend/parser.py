@@ -1050,13 +1050,20 @@ class StrategyCanvasParser:
 
     def _extract_field(self, body: str, field_name: str) -> Optional[str]:
         """Extract a field value from OBJ-style body."""
-        m = re.search(rf'{field_name}\s*:\s*"?([^",\}}]+)"?', body, re.I)
-        if m:
-            return m.group(1).strip().strip('"')
-        # Try array extraction
+        # Try array extraction first (OPTS: [...])
         m2 = re.search(rf'{field_name}\s*:\s*\[([^\]]+)\]', body, re.I)
         if m2:
             return m2.group(1).strip()
+        # Then try simple value
+        m = re.search(rf'{field_name}\s*:\s*"([^"]+)"', body, re.I)
+        if m:
+            return m.group(1).strip()
+        # Unquoted value
+        m3 = re.search(rf'{field_name}\s*:\s*([^,\}}\]]+)', body, re.I)
+        if m3:
+            val = m3.group(1).strip().strip('"')
+            if val:
+                return val
         return None
 
     def _parse_inline_array(self, raw: str) -> List[str]:
