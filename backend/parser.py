@@ -399,48 +399,61 @@ class StrategyCanvasParser:
     def _parse_prose(self, content: str, counter: int) -> Tuple[List[Dict], int]:
         """Extract questions from unstructured prose/conversation."""
         questions = []
+        seen_topics = set()
 
-        # Split on sentences ending with ?
+        # Split on sentence boundaries
         sentences = re.split(r'(?<=[.!?])\s+', content)
-        q_sentences = []
+
+        # Group related sentences into question blocks
+        blocks = []
+        current_block = []
 
         for sent in sentences:
             sent = sent.strip()
             if not sent:
                 continue
-            # Look for question-like sentences
-            if '?' in sent:
-                q_sentences.append(sent)
 
-        # Also look for embedded instructions like "give us a 1 to 5", "on a scale of 0 to 100"
-        # These are implicit questions even without ?
-        instruction_pats = [
-            r'give us (?:a |the )?(\d[\w\s]*)',
-            r'let us know (?:if|how|what|which)',
-            r'tell us (?:if|how|what|which)',
-            r'we need to know',
-        ]
-        for pat in instruction_pats:
-            for m in re.finditer(pat, content, re.I):
-                # Find the surrounding sentence
-                start = max(0, content.rfind('.', 0, m.start()) + 1)
-                end = content.find('.', m.end())
-                if end == -1:
-                    end = len(content)
-                sent = content[start:end].strip()
-                if sent and sent not in q_sentences:
-                    q_sentences.append(sent)
+            has_question = '?' in sent
+            has_instruction = any(p in sent.lower() for p in [
+                'give us', 'let us know', 'tell us', 'we need to know',
+                'we also need', 'we want to know', 'on a scale', 'rate ',
+            ])
 
-        for i, sent in enumerate(q_sentences):
+            if has_question or has_instruction:
+                if current_block:
+                    blocks.append(' '.join(current_block))
+                    current_block = []
+                current_block.append(sent)
+            elif current_block:
+                current_block.append(sent)
+
+        if current_block:
+            blocks.append(' '.join(current_block))
+
+        for block_text in blocks:
+            # Deduplicate by checking key topic words
+            topic_words = set(w.lower() for w in re.findall(r'\b[a-z]{4,}\b', block_text.lower())
+                            if w not in {'that', 'this', 'with', 'from', 'they', 'your',
+                                        'have', 'been', 'were', 'also', 'like', 'just',
+                                        'basically', 'still', 'doing', 'about', 'some'})
+            sig = frozenset(list(topic_words)[:5])
+            if sig in seen_topics:
+                continue
+            seen_topics.add(sig)
+
             counter += 1
-            label = self._extract_label_from_sentence(sent)
-            comp_type = self._infer_type_from_text(sent, '')
-            options = self._extract_inline_options(sent)
+            label = self._extract_label_from_sentence(block_text)
+            comp_type = self._infer_type_from_text(block_text, '')
+            options = self._extract_inline_options(block_text)
+
+            # Also check for "X or Y" patterns as radio options
+            if not options:
+                or_match = re.findall(r'\b(\w[\w\s-]{2,20})\b', block_text)
 
             q_obj = {
                 'id': f'q{counter}',
                 'label': label,
-                'description': sent,
+                'description': block_text.strip(),
                 'icon': self.infer_icon(label),
                 'componentType': comp_type,
                 'placeholder': f'Share your thoughts...',
