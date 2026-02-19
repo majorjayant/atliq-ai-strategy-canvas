@@ -250,19 +250,27 @@ class StrategyCanvasParser:
                 })
             return sections
 
-        # Pattern 2: Section-like headers (e.g. "Infrastructure & Scalability", "Data Engineering")
+        # Pattern 2: Section-like headers on their own line with only a title (no question text)
+        # Must be standalone lines that clearly serve as headers, not "Label: question text" lines
         header_pat = re.compile(
-            r'(?:^|\n)\s*(?:Phase\s*:?\s*)?([A-Z][A-Za-z &,/\-]+(?:\([^)]+\))?)\s*(?:\n)',
+            r'^(?:Phase\s*:\s*)?([A-Z][A-Za-z &,/\-]{5,60})\s*$',
             re.M
         )
         header_matches = list(header_pat.finditer(text))
-        # Filter out short matches and noise
+        # Filter: must not contain question words, colons followed by lots of text, etc.
         valid_headers = []
         for hm in header_matches:
             title = hm.group(1).strip()
-            # Must be a real header, not a sentence fragment
-            if len(title) > 3 and len(title) < 80 and not title.endswith('?'):
-                valid_headers.append(hm)
+            # Reject if it looks like a question or instruction
+            if '?' in title or title.endswith('.') or title.endswith(','):
+                continue
+            # Reject if line after it is empty (probably not a section header)
+            pos = hm.end()
+            remaining = text[pos:pos+200].strip()
+            # Must be followed by some content
+            if not remaining:
+                continue
+            valid_headers.append(hm)
 
         if len(valid_headers) >= 2:
             for i, hm in enumerate(valid_headers):
