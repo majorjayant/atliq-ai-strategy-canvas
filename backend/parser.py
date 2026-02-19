@@ -704,6 +704,18 @@ class StrategyCanvasParser:
             if mapped:
                 return mapped
 
+        # Check for standalone component type names in the text
+        # e.g., "Radio-card [...]", "Slider 0-100", "Likert 1-5", "Date-range [...]"
+        standalone_pat = re.compile(
+            r'\b(radio[- ]?card|multi[- ]?select|tagify|slider|likert|date[- ]?range|dropdown)\b',
+            re.I
+        )
+        m = standalone_pat.search(text)
+        if m:
+            mapped = self._map_explicit_type(m.group(1))
+            if mapped:
+                return mapped
+
         return None
 
     def _map_explicit_type(self, raw: str) -> Optional[str]:
