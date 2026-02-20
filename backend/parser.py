@@ -1178,8 +1178,8 @@ class StrategyCanvasParser:
         """Extract questions from unstructured prose/conversation."""
         questions = []
 
-        # Clean filler words globally for better splitting
-        clean_text = re.sub(r'\b(?:uh|um|so|basically|like)\b,?\s*', '', text, flags=re.I)
+        # Clean filler words globally (keep "like" — used as a suggestion cue)
+        clean_text = re.sub(r'\b(?:uh|um|basically)\b,?\s*', '', text, flags=re.I)
         clean_text = re.sub(r'\s+', ' ', clean_text).strip()
 
         # Split on sentence boundaries
