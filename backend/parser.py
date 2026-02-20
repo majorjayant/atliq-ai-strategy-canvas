@@ -583,10 +583,10 @@ class StrategyCanvasParser:
             q_obj['options'] = tagify_sugg
             q_obj['placeholder'] = f'Type and press Enter to add {label.lower()}...'
         elif options and comp_type not in ('slider', 'likert', 'date-range', 'textarea'):
-            # Clean options: strip "Choose one:" prefix, "or " prefix
+            # Clean options: strip "Choose one:", "Options:", "Select:" prefixes and "or " prefix
             cleaned_opts = []
             for opt in options:
-                opt = re.sub(r'^(?:Choose\s+one\s*:\s*)', '', opt, flags=re.I).strip()
+                opt = re.sub(r'^(?:Choose\s+one\s*:\s*|Options?\s*:\s*|Select\s*:\s*)', '', opt, flags=re.I).strip()
                 opt = re.sub(r'^or\s+', '', opt, flags=re.I).strip()
                 opt = opt.rstrip(')').strip() if opt.endswith(')') and '(' not in opt else opt
                 if opt:
