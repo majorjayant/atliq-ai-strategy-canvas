@@ -55,11 +55,12 @@ class StrategyCanvasParser:
                 'when do you', 'when is the', 'target window', 'target duration',
                 'delivery window', 'project window', 'timeline for',
                 'deployment schedule', 'dates for', 'phase 1 dates',
-                'start and end date',
+                'start and end date', '[start]', '[start date]',
             ],
             'dropdown': [
                 'choose from', 'select from', 'pick from', 'select the model',
                 'preferred model', 'engagement model', 'engagement type',
+                'choose one:', 'staff aug', 'staff augmentation',
             ],
         }
 
