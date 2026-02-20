@@ -1198,6 +1198,7 @@ class StrategyCanvasParser:
                 'give us', 'let us know', 'tell us', 'we need to know',
                 'on a scale', 'rate ', 'provide a', 'provide the',
                 'throw some', 'drop some', 'list some',
+                'we need a date', 'we need a', 'need a date range',
             ])
 
             if not has_q and not has_instr:
