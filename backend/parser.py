@@ -324,7 +324,6 @@ class StrategyCanvasParser:
             # Strategy: walk through lines and split at question anchors
             # This handles mixed content like: Context + Question + Options + Reasoning
             current_lines = []
-            has_split = False
 
             for l in lines:
                 is_q_anchor = bool(q_anchor_re.match(l))
