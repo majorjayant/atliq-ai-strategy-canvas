@@ -578,12 +578,21 @@ class StrategyCanvasParser:
             'required': True,
         }
 
-        # Attach options
+        # Attach options (but not for types that don't use option lists)
         if tagify_sugg:
             q_obj['options'] = tagify_sugg
             q_obj['placeholder'] = f'Type and press Enter to add {label.lower()}...'
-        elif options:
-            q_obj['options'] = options
+        elif options and comp_type not in ('slider', 'likert', 'date-range', 'textarea'):
+            # Clean options: strip "Choose one:" prefix, "or " prefix
+            cleaned_opts = []
+            for opt in options:
+                opt = re.sub(r'^(?:Choose\s+one\s*:\s*)', '', opt, flags=re.I).strip()
+                opt = re.sub(r'^or\s+', '', opt, flags=re.I).strip()
+                opt = opt.rstrip(')').strip() if opt.endswith(')') and '(' not in opt else opt
+                if opt:
+                    cleaned_opts.append(opt)
+            if cleaned_opts:
+                q_obj['options'] = cleaned_opts
 
         # Type-specific config
         if comp_type == 'slider':
