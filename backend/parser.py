@@ -941,6 +941,17 @@ class StrategyCanvasParser:
                 return items
             return [x.strip().strip('"\'') for x in inner.split(',') if x.strip()]
 
+        # (Suggestions: item1, item2, item3) — parenthesized suggestions
+        m_paren = re.search(r'\(Suggestions?\s*:\s*(.+?)\)', text, re.I)
+        if m_paren:
+            inner = m_paren.group(1)
+            items = re.findall(r'"([^"]+)"', inner)
+            if items:
+                return items
+            items = [x.strip().strip('"\'').strip('.') for x in inner.split(',') if x.strip()]
+            if items:
+                return items
+
         # "Suggestions: item1, item2" (standalone block or inline)
         m2 = re.search(r'Suggestions?\s*:\s*(.+?)(?:\n\n|\n(?=[A-Z])|\Z)', text, re.I | re.S)
         if m2:
