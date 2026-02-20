@@ -1256,10 +1256,12 @@ class StrategyCanvasParser:
             elif comp_type == 'textarea':
                 q['minHeight'] = 120
             elif comp_type == 'tagify':
+                # Extract suggestions from "like X or Y" or "e.g., X, Y"
                 eg = re.search(r'(?:like|e\.g\.,?|such as)\s+(.+?)(?:\.|$)', chunk, re.I)
                 if eg:
                     items = re.split(r',\s*(?:or\s+)?|\s+or\s+', eg.group(1))
-                    items = [x.strip().rstrip('?.') for x in items if len(x.strip()) > 1]
+                    noise = {'whatever', 'anything', 'something', 'stuff', 'etc'}
+                    items = [x.strip().rstrip('?.') for x in items if len(x.strip()) > 1 and x.strip().lower() not in noise]
                     if items:
                         q['options'] = items
             questions.append(q)
