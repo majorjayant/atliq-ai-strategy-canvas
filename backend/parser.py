@@ -298,46 +298,68 @@ class StrategyCanvasParser:
     def _split_into_blocks(self, content: str) -> List[str]:
         """Split on blank lines, and also split multi-line blocks that contain
         multiple question-like lines (each 'Label: text' on its own line)."""
+        # First try splitting on double newlines
         raw_blocks = re.split(r'\n\s*\n', content)
         blocks = []
+
+        meta_labels_re = re.compile(
+            r'^(?:Context|Reasoning|Type|Component|Options?|Scale|Range|Value|Suggestions?|Goal|Best for|The Problem|Why)\s*(?:\([^)]*\))?\s*:',
+            re.I
+        )
+
         for b in raw_blocks:
             b = b.strip()
             if not b:
                 continue
-            # Check if this block has multiple question-like lines
             lines = [l.strip() for l in b.split('\n') if l.strip()]
-            if len(lines) > 1:
-                # Count how many lines look like "Label: text" or "N. text" or "Question: text"
-                q_lines = sum(1 for l in lines if (
-                    re.match(r'\d+\.\s+', l) or
-                    re.match(r'Question\s*:', l, re.I) or
-                    re.match(r'The\s+Ask\s*:', l, re.I) or
-                    re.match(r'[A-Z][A-Z _]+:\s', l) or  # ALL_CAPS: text
-                    ('?' in l and len(l) > 10) or  # Lines with question marks
-                    (re.match(r'[A-Za-z][A-Za-z0-9 &/\-]{1,50}:\s+\S', l) and
-                     not re.match(r'(?:Context|Reasoning|Type|Component|Options?|Scale|Range|Value|Suggestions?)\s*:', l, re.I))
-                ))
-                # If most lines are question-like, split into individual blocks
-                if q_lines >= len(lines) * 0.6 and q_lines >= 2:
-                    # Each line becomes its own block, BUT group continuation lines
-                    current_block_lines = []
-                    for l in lines:
-                        is_q = (
+            if len(lines) <= 1:
+                blocks.append(b)
+                continue
+
+            # Count how many lines are question anchors (NOT metadata)
+            q_lines = 0
+            for l in lines:
+                if meta_labels_re.match(l):
+                    continue  # Skip metadata lines
+                if l.startswith('*') or l.startswith('-'):
+                    continue  # Skip bullet items
+                if re.match(r'\d+\.\s+', l):
+                    q_lines += 1
+                elif re.match(r'Question\s*:', l, re.I):
+                    q_lines += 1
+                elif re.match(r'The\s+Ask\s*:', l, re.I):
+                    q_lines += 1
+                elif re.match(r'[A-Z][A-Z _]+:\s', l):
+                    q_lines += 1
+                elif '?' in l and len(l) > 10:
+                    q_lines += 1
+                elif re.match(r'[A-Za-z][A-Za-z0-9 &/\-]{1,50}:\s+\S', l):
+                    q_lines += 1
+
+            # If multiple question-like lines found, split into sub-blocks
+            if q_lines >= 2:
+                current_block_lines = []
+                for l in lines:
+                    is_meta = meta_labels_re.match(l) or l.startswith('*') or l.startswith('-')
+                    is_q = False
+                    if not is_meta:
+                        is_q = bool(
                             re.match(r'\d+\.\s+', l) or
                             re.match(r'Question\s*:', l, re.I) or
                             re.match(r'[A-Z][A-Z _]+:\s', l) or
                             ('?' in l and len(l) > 10) or
                             re.match(r'[A-Za-z][A-Za-z0-9 &/\-]{1,50}:\s+\S', l)
                         )
-                        if is_q and current_block_lines:
-                            blocks.append('\n'.join(current_block_lines))
-                            current_block_lines = [l]
-                        else:
-                            current_block_lines.append(l)
-                    if current_block_lines:
+                    if is_q and current_block_lines:
                         blocks.append('\n'.join(current_block_lines))
-                    continue
-            blocks.append(b)
+                        current_block_lines = [l]
+                    else:
+                        current_block_lines.append(l)
+                if current_block_lines:
+                    blocks.append('\n'.join(current_block_lines))
+            else:
+                blocks.append(b)
+
         return blocks
 
     def _classify_block(self, block: str) -> str:
