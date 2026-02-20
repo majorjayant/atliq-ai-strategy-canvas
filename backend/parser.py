@@ -1216,7 +1216,10 @@ class StrategyCanvasParser:
             options = []
 
             # Try to find inline options from "X or Y" patterns (simple binary)
-            or_m = re.search(r'(?:is it|whether|are you|using)\s+(.+?)\s+or\s+(?:is it\s+)?(.+?)(?:\?|,|\.|$)', chunk, re.I)
+            or_m = re.search(
+                r'(?:is it|whether|are (?:you|we)|using|talking)\s+(?:just\s+)?(.+?)\s+or\s+(?:is it\s+)?(?:just\s+)?(.+?)(?:\?|,|\.|$)',
+                chunk, re.I
+            )
             if or_m:
                 opt1 = or_m.group(1).strip().rstrip(',')
                 opt2 = or_m.group(2).strip().rstrip('?.,')
