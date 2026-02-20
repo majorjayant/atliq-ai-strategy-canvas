@@ -633,7 +633,7 @@ class StrategyCanvasParser:
             'likert': 'likert', 'likert-scale': 'likert', 'likert scale': 'likert',
             'date-range': 'date-range', 'date range': 'date-range', 'daterange': 'date-range',
             'date-range-picker': 'date-range',
-            'dropdown': 'dropdown', 'select': 'dropdown', 'dropdown-menu': 'dropdown',
+            'dropdown': 'dropdown', 'dropdown-menu': 'dropdown',
             'textarea': 'textarea', 'text': 'textarea', 'free-text': 'textarea',
         }
         if r in direct:
