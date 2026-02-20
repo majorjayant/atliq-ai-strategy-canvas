@@ -1182,8 +1182,20 @@ class StrategyCanvasParser:
         clean_text = re.sub(r'\b(?:uh|um|basically)\b,?\s*', '', text, flags=re.I)
         clean_text = re.sub(r'\s+', ' ', clean_text).strip()
 
-        # Split on sentence boundaries
-        chunks = re.split(r'(?<=[.!])\s+(?=[A-Z])|(?<=\?)\s+', clean_text)
+        # Split on sentence boundaries, and also on "and" connecting distinct requests
+        # First split on standard sentence boundaries
+        raw_chunks = re.split(r'(?<=[.!])\s+(?=[A-Z])|(?<=\?)\s+', clean_text)
+        # Then split long compound sentences on " and " when both halves contain action cues
+        chunks = []
+        for rc in raw_chunks:
+            if ' and ' in rc and len(rc) > 80:
+                parts = rc.split(' and ', 1)
+                action_cues = ['rate ', 'provide ', 'give us', 'let us know', 'tell us', 'need a', 'scale of']
+                if any(c in parts[0].lower() for c in action_cues) and any(c in parts[1].lower() for c in action_cues):
+                    chunks.append(parts[0].strip())
+                    chunks.append(parts[1].strip())
+                    continue
+            chunks.append(rc)
 
         q_num = 0
         seen = set()
