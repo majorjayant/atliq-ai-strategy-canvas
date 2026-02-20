@@ -1177,22 +1177,21 @@ class StrategyCanvasParser:
     def _parse_prose(self, text: str) -> List[Dict]:
         """Extract questions from unstructured prose/conversation."""
         questions = []
-        # Split on sentence boundaries but keep context
-        # Split on ?, !, or . followed by space and capital letter (sentence boundary)
-        chunks = re.split(r'(?<=[.!])\s+(?=[A-Z])|(?<=\?)\s+', text)
+
+        # Clean filler words globally for better splitting
+        clean_text = re.sub(r'\b(?:uh|um|so|basically|like)\b,?\s*', '', text, flags=re.I)
+        clean_text = re.sub(r'\s+', ' ', clean_text).strip()
+
+        # Split on sentence boundaries
+        chunks = re.split(r'(?<=[.!])\s+(?=[A-Z])|(?<=\?)\s+', clean_text)
 
         q_num = 0
         seen = set()
-        pending_context = ''
 
         for chunk in chunks:
             chunk = chunk.strip()
-            if not chunk or len(chunk) < 10:
-                pending_context += ' ' + chunk
+            if not chunk or len(chunk) < 15:
                 continue
-
-            # Clean filler words for analysis
-            clean_chunk = re.sub(r'\b(uh|um|like|basically|you know|so)\b', '', chunk, flags=re.I).strip()
 
             has_q = '?' in chunk
             has_instr = any(p in chunk.lower() for p in [
@@ -1202,36 +1201,34 @@ class StrategyCanvasParser:
             ])
 
             if not has_q and not has_instr:
-                pending_context += ' ' + chunk
                 continue
 
             # Dedup
-            sig = clean_chunk[:40].lower()
+            sig = chunk[:40].lower()
             if sig in seen:
                 continue
             seen.add(sig)
 
             q_num += 1
-            label = self._prose_label(clean_chunk)
+            label = self._prose_label(chunk)
             comp_type = self._detect_explicit_type(chunk) or self._infer_type_from_text(chunk.lower())
             options = []
 
-            # Try to find inline options from "X or Y" patterns
+            # Try to find inline options from "X or Y" patterns (simple binary)
             or_m = re.search(r'(?:is it|whether|are you|using)\s+(.+?)\s+or\s+(?:is it\s+)?(.+?)(?:\?|,|\.|$)', chunk, re.I)
             if or_m:
                 opt1 = or_m.group(1).strip().rstrip(',')
                 opt2 = or_m.group(2).strip().rstrip('?.,')
-                # Only use if options are reasonable length
-                if len(opt1) < 60 and len(opt2) < 60:
+                if len(opt1) < 40 and len(opt2) < 40:
                     options = [opt1, opt2]
 
-            # Try to find inline options from "X, Y, or Z" comma lists
+            # Try "X, Y, or Z" comma lists
             if not options:
-                list_m = re.search(r'(?:whether|is it|are you|between)\s+(?:the\s+)?(.+?)(?:\?|$)', chunk, re.I)
+                list_m = re.search(r'(?:whether|is it|between)\s+(?:the\s+)?(.+?)(?:\?|$)', chunk, re.I)
                 if list_m:
                     candidate = list_m.group(1)
                     items = re.split(r',\s*(?:or\s+)?|\s+or\s+', candidate)
-                    items = [x.strip().rstrip('?.') for x in items if len(x.strip()) > 1 and len(x.strip()) < 60]
+                    items = [x.strip().rstrip('?.') for x in items if 1 < len(x.strip()) < 40]
                     if len(items) >= 2:
                         options = items
 
@@ -1241,21 +1238,20 @@ class StrategyCanvasParser:
             self.stats[comp_type] += 1
 
             q = {
-                'id': f'q{q_num}', 'label': label, 'description': clean_chunk,
-                'icon': self._infer_icon(label + ' ' + clean_chunk),
+                'id': f'q{q_num}', 'label': label, 'description': chunk,
+                'icon': self._infer_icon(label + ' ' + chunk),
                 'componentType': comp_type,
                 'placeholder': 'Share your thoughts...', 'reasoning': '', 'required': True,
             }
-            if options:
+            if options and comp_type not in ('slider', 'likert', 'date-range'):
                 q['options'] = options
             if comp_type == 'slider':
-                q['sliderConfig'] = self._infer_slider_config(label, clean_chunk)
+                q['sliderConfig'] = self._infer_slider_config(label, chunk)
             elif comp_type == 'likert':
-                q['sliderConfig'] = self._infer_likert_config(label, clean_chunk)
+                q['sliderConfig'] = self._infer_likert_config(label, chunk)
             elif comp_type == 'textarea':
                 q['minHeight'] = 120
             elif comp_type == 'tagify':
-                # Try to extract suggestions from inline content
                 eg = re.search(r'(?:like|e\.g\.,?|such as)\s+(.+?)(?:\.|$)', chunk, re.I)
                 if eg:
                     items = re.split(r',\s*(?:or\s+)?|\s+or\s+', eg.group(1))
@@ -1263,7 +1259,6 @@ class StrategyCanvasParser:
                     if items:
                         q['options'] = items
             questions.append(q)
-            pending_context = ''
 
         return questions
 
