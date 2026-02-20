@@ -1004,13 +1004,18 @@ class StrategyCanvasParser:
 
     def _extract_inline_likert(self, text: str) -> Optional[Dict]:
         # "1 (Label) -- 2 -- 3 (Label) -- 4 -- 5 (Label)"
-        m = re.search(r'(\d)\s*\(([^)]+)\)\s*[-—]+\s*(?:\d\s*[-—]+\s*)*(\d)\s*(?:\(([^)]+)\))?', text)
-        if m:
-            mn, mx = int(m.group(1)), int(m.group(3))
-            labels = {str(mn): m.group(2).strip()}
-            if m.group(4):
-                labels[str(mx)] = m.group(4).strip()
-            return {'min': mn, 'max': mx, 'step': 1, 'labels': labels}
+        # Find all "N (Label)" or just "N" separated by --
+        labeled_points = re.findall(r'(\d)\s*(?:\(([^)]*)\))?', text)
+        if labeled_points and len(labeled_points) >= 3:
+            # Check if they form a sequential scale (1,2,3,4,5 etc.)
+            nums = [int(n) for n, _ in labeled_points]
+            if nums == list(range(nums[0], nums[-1] + 1)) and nums[-1] - nums[0] <= 10:
+                labels = {}
+                for n, lbl in labeled_points:
+                    if lbl and lbl.strip():
+                        labels[n] = lbl.strip()
+                if labels:
+                    return {'min': nums[0], 'max': nums[-1], 'step': 1, 'labels': labels}
 
         # "Scale: 1 (Label) -- 5 (Label)"
         if re.search(r'likert|scale|rate|maturity|score', text, re.I):
