@@ -9,17 +9,11 @@ logger = logging.getLogger(__name__)
 
 class StrategyCanvasParser:
     """
-    Self-learning parser v6.0 — Block-based architecture.
+    Self-learning parser v7.0 — Robust multi-format block-based architecture.
 
-    Strategy:
-      1. Preprocess (strip markdown, normalize)
-      2. Split into blocks (double-newline separated)
-      3. Detect section boundaries (phases)
-      4. Within each section, identify question anchors
-      5. Merge metadata blocks (Type, Options, Reasoning) into parent question
-      6. Infer component types and extract options
-
-    Handles: Structured, semi-structured, unstructured, shorthand, manifest, prose.
+    Handles: Structured (Gold Standard), Semi-structured (Hybrid/Bullets),
+    Shorthand (Dev notes), Manifest (OBJ_N), Prose (Formal Email),
+    Unstructured (Zoom Transcript), Executive Summary, Brainstorm, and more.
     """
 
     VALID_TYPES = {'textarea', 'radio-card', 'multi-select', 'tagify', 'slider', 'likert', 'dropdown', 'date-range'}
@@ -32,11 +26,12 @@ class StrategyCanvasParser:
             ],
             'multi-select': [
                 'select all', 'all that apply', 'check all', 'which of the following',
-                'check the boxes', 'check that apply',
+                'check the boxes', 'check that apply', 'check all that',
             ],
             'tagify': [
                 'list the', 'list some', 'drop some tags', 'throw some tags',
                 'name the', 'name some', 'identify the', 'input tags',
+                'tags for', 'some tags', 'tag-based',
                 'tag', 'tags', 'chips', 'tagify',
             ],
             'slider': [
@@ -49,6 +44,7 @@ class StrategyCanvasParser:
                 'rate your', 'rate the', 'rate from', 'on a scale of 1',
                 'scale of 1', 'from 1 to', '1 to 5', '1-5',
                 'maturity', 'score from', 'how mature', 'rate ',
+                'on a likert', 'give us a 1 to 5',
             ],
             'date-range': [
                 'date range', 'date-range', 'start date', 'end date',
@@ -56,11 +52,13 @@ class StrategyCanvasParser:
                 'delivery window', 'project window', 'timeline for',
                 'deployment schedule', 'dates for', 'phase 1 dates',
                 'start and end date', '[start]', '[start date]',
+                'provide a date range', 'need a date range',
             ],
             'dropdown': [
                 'choose from', 'select from', 'pick from', 'select the model',
                 'preferred model', 'engagement model', 'engagement type',
                 'choose one:', 'staff aug', 'staff augmentation',
+                'want a managed', 'managed team',
             ],
         }
 
@@ -144,6 +142,9 @@ class StrategyCanvasParser:
 
     def _preprocess(self, raw: str) -> str:
         text = raw.strip()
+        # Strip wrapping quotes (some formats are wrapped in quotes)
+        if (text.startswith('"') and text.endswith('"')) or (text.startswith("'") and text.endswith("'")):
+            text = text[1:-1].strip()
         # Strip markdown bold/italic
         text = re.sub(r'\*\*(.+?)\*\*', r'\1', text)
         text = re.sub(r'(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)', r'\1', text)
@@ -157,7 +158,7 @@ class StrategyCanvasParser:
         for lq, rq in [('\u201c', '"'), ('\u201d', '"'), ('\u2018', "'"), ('\u2019', "'")]:
             text = text.replace(lq, rq)
         # Normalize bullets
-        text = re.sub(r'^\s*[\u2022\u2023\u25E6\u2043\u2219]\s+', '- ', text, flags=re.MULTILINE)
+        text = re.sub(r'^\s*[\u2022\u2023\u25E6\u2043\u2219]\s+', '* ', text, flags=re.MULTILINE)
         return text
 
     # ═══════════════════════════════════════════
@@ -207,7 +208,7 @@ class StrategyCanvasParser:
             'sections': sections,
             'metadata': {
                 'generatedAt': 'auto',
-                'parserVersion': '6.0',
+                'parserVersion': '7.0',
                 'stats': dict(self.stats),
             },
         }
@@ -217,10 +218,9 @@ class StrategyCanvasParser:
     # ═══════════════════════════════════════════
 
     def _split_into_sections(self, text: str) -> List[Dict]:
-        """Split text into sections by phase headers."""
         sections = []
 
-        # Pattern A: "Phase N: Title" (with number)
+        # Pattern A: "Phase N: Title"
         pat_a = re.compile(r'(?:^|\n)\s*Phase\s+(\d+)\s*:\s*(.+?)(?:\s*\(.*?\))?\s*(?:\n|$)', re.I)
         matches_a = list(pat_a.finditer(text))
         if matches_a:
@@ -254,8 +254,30 @@ class StrategyCanvasParser:
                 })
             return sections
 
+        # Pattern C: Header-like titles followed by numbered questions
+        # e.g., "Infrastructure & Data (Phases 1-2)" or "Logistics & UX (Phases 3-4)"
+        pat_c = re.compile(r'(?:^|\n)\s*([A-Z][A-Za-z &/,]+?)(?:\s*\(Phases?\s*[\d\-]+\))?\s*\n', re.M)
+        matches_c = list(pat_c.finditer(text))
+        if len(matches_c) >= 2:
+            for i, m in enumerate(matches_c):
+                start = m.end()
+                end = matches_c[i + 1].start() if i + 1 < len(matches_c) else len(text)
+                content = text[start:end].strip()
+                if self._has_question_content(content):
+                    sections.append({
+                        'phase': i + 1,
+                        'title': m.group(1).strip(),
+                        'description': '',
+                        'content': content,
+                    })
+            if sections:
+                return sections
+
         # No phase headers found
         return [{'phase': 1, 'title': 'Questionnaire', 'description': '', 'content': text}]
+
+    def _has_question_content(self, content: str) -> bool:
+        return bool(re.search(r'\d+\.\s|\?|Question\s*:|The\s+Ask\s*:', content, re.I))
 
     def _extract_context(self, content: str) -> str:
         m = re.match(r'(?:Context\s*:\s*)(.+?)(?=\n\n|\n\d+\.|\n[A-Z])', content, re.I | re.S)
@@ -266,24 +288,18 @@ class StrategyCanvasParser:
     # ═══════════════════════════════════════════
 
     def _extract_questions(self, content: str, global_q: int) -> Tuple[List[Dict], int]:
-        """
-        Block-based question extraction.
-        1. Split content into blocks (blank-line separated)
-        2. Identify which blocks are question anchors
-        3. Merge metadata blocks into parent question
-        4. Build question objects
-        """
+        # First, merge options blocks with their headers
+        content = self._merge_options_blocks(content)
+
         blocks = self._split_into_blocks(content)
         if not blocks:
             return [], global_q
 
-        # Classify each block
         classified = []
         for b in blocks:
             kind = self._classify_block(b)
             classified.append({'text': b, 'kind': kind})
 
-        # Merge metadata into parent question
         question_groups = self._group_blocks(classified)
 
         questions = []
@@ -294,6 +310,57 @@ class StrategyCanvasParser:
                 questions.append(q)
 
         return questions, global_q
+
+    def _merge_options_blocks(self, content: str) -> str:
+        """
+        Merge 'Options (type):' headers with their bullet items when separated
+        by blank lines. This is critical for the Gold Standard format where:
+
+        Options (radio-card):
+
+        * A) Option 1
+        * B) Option 2
+
+        needs to become a single block.
+        """
+        lines = content.split('\n')
+        merged = []
+        i = 0
+        while i < len(lines):
+            line = lines[i]
+            # Check if this line is an Options/Suggestions header
+            if re.match(r'\s*Options?\s*(?:\([^)]*\))?\s*:\s*$', line, re.I) or \
+               re.match(r'\s*Suggestions?\s*:\s*$', line, re.I) or \
+               re.match(r'\s*Scale\s*:\s*$', line, re.I) or \
+               re.match(r'\s*Range\s*:\s*$', line, re.I) or \
+               re.match(r'\s*Value\s*:\s*$', line, re.I):
+                merged.append(line)
+                # Skip blank lines and grab the following bullet/content lines
+                i += 1
+                while i < len(lines) and lines[i].strip() == '':
+                    i += 1
+                # Now grab bullet items or content until next blank line + non-bullet
+                while i < len(lines):
+                    l = lines[i].strip()
+                    if l == '':
+                        # Peek ahead: if next non-blank line is a bullet, keep going
+                        j = i + 1
+                        while j < len(lines) and lines[j].strip() == '':
+                            j += 1
+                        if j < len(lines) and re.match(r'[-*]\s', lines[j].strip()):
+                            merged.append(lines[i])
+                            i += 1
+                            continue
+                        break
+                    elif re.match(r'[-*]\s', l) or re.match(r'\[', l) or re.match(r'\d+\s*[\(:]\s*\w', l):
+                        merged.append(lines[i])
+                        i += 1
+                    else:
+                        break
+                continue
+            merged.append(line)
+            i += 1
+        return '\n'.join(merged)
 
     def _split_into_blocks(self, content: str) -> List[str]:
         """Split content into blocks, properly separating questions from metadata."""
@@ -321,8 +388,6 @@ class StrategyCanvasParser:
                 blocks.append(b)
                 continue
 
-            # Strategy: walk through lines and split at question anchors
-            # This handles mixed content like: Context + Question + Options + Reasoning
             current_lines = []
 
             for l in lines:
@@ -333,8 +398,6 @@ class StrategyCanvasParser:
                     # Check for "Label: text" that's a question
                     cm = re.match(r'[A-Za-z][A-Za-z0-9 &/\-]{1,50}:\s+\S', l)
                     if cm:
-                        # Only treat as question anchor if there's already content in current_lines
-                        # and this line has a question mark or substantial content
                         if current_lines and ('?' in l or len(l) > 30):
                             is_label_q = True
 
@@ -358,18 +421,6 @@ class StrategyCanvasParser:
         return blocks
 
     def _classify_block(self, block: str) -> str:
-        """
-        Classify a block as one of:
-          'question'  - contains a question (has ?, numbered, or "Label: text")
-          'meta_type' - "Type: X" or "Component: X"
-          'meta_opts' - "Options:" or "Options (type):" with values
-          'meta_reason' - "Reasoning: ..."
-          'meta_context' - "Context: ..."
-          'meta_suggestions' - "[Suggestions: ...]"
-          'meta_scale' - "Scale: ..." or "Range: ..."
-          'meta_value' - "Value: ..."
-          'noise'     - fluff, intro text, etc.
-        """
         first_line = block.split('\n')[0].strip()
 
         # Context block
@@ -384,7 +435,7 @@ class StrategyCanvasParser:
         if re.match(r'(?:Type|Component)\s*:\s*\S', first_line, re.I):
             return 'meta_type'
 
-        # Options block
+        # Options block (with or without type in parens)
         if re.match(r'Options?\s*(?:\([^)]*\))?\s*:', first_line, re.I):
             return 'meta_opts'
 
@@ -408,7 +459,7 @@ class StrategyCanvasParser:
         if re.match(r'Question\s*:\s*', first_line, re.I):
             return 'question'
 
-        # "The Ask: ..." (executive summary)
+        # "The Ask: ..."
         if re.match(r'The\s+Ask\s*:', first_line, re.I):
             return 'question'
 
@@ -417,13 +468,11 @@ class StrategyCanvasParser:
         if colon_match:
             label = colon_match.group(1).strip()
             rest = colon_match.group(2).strip()
-            # Skip if label is a known metadata keyword
             meta_labels = {'context', 'reasoning', 'type', 'component', 'options', 'option',
                            'scale', 'range', 'value', 'suggestions', 'suggestion', 'goal',
                            'best for', 'the problem', 'why'}
             if label.lower() in meta_labels:
                 return 'noise'
-            # Has question mark, or rest is substantive
             if '?' in rest or len(rest) > 10:
                 return 'question'
 
@@ -438,7 +487,6 @@ class StrategyCanvasParser:
         return 'noise'
 
     def _group_blocks(self, classified: List[Dict]) -> List[Dict]:
-        """Group metadata blocks with their parent question. Returns list of question groups."""
         groups = []
         current = None
 
@@ -459,7 +507,6 @@ class StrategyCanvasParser:
             elif current and item['kind'].startswith('meta_'):
                 key = item['kind']
                 current[key] = item['text']
-            # 'noise' blocks are dropped
 
         if current:
             groups.append(current)
@@ -467,15 +514,13 @@ class StrategyCanvasParser:
         return groups
 
     def _build_question(self, grp: Dict, q_num: int) -> Optional[Dict]:
-        """Build a question object from a grouped block set."""
         raw_q = grp['question_text']
 
-        # Extract label and description from the question block
         label, description = self._extract_label_desc(raw_q)
         if not label:
             return None
 
-        # Build combined text for type detection
+        # Build combined text for analysis (question + all metadata)
         combined = raw_q
         for key in ['meta_type', 'meta_opts', 'meta_reason', 'meta_suggestions', 'meta_scale', 'meta_value']:
             if grp.get(key):
@@ -484,16 +529,18 @@ class StrategyCanvasParser:
         # 1. Detect explicit component type
         comp_type = self._detect_explicit_type(combined)
 
-        # 2. Extract options
-        options = self._extract_options(combined)
+        # 2. Extract options from the Options block specifically first, then from combined
+        options = self._extract_options_from_meta(grp.get('meta_opts', ''))
+        if not options:
+            options = self._extract_options(combined)
 
         # 3. Extract tagify suggestions
         tagify_sugg = self._extract_tagify_suggestions(combined)
 
-        # 4. Extract slider config from inline notation
+        # 4. Extract slider config
         slider_cfg = self._extract_inline_slider(combined)
 
-        # 5. Extract likert config from inline notation
+        # 5. Extract likert config
         likert_cfg = self._extract_inline_likert(combined)
 
         # 6. If no explicit type, infer
@@ -505,11 +552,7 @@ class StrategyCanvasParser:
             elif likert_cfg:
                 comp_type = 'likert'
             elif options:
-                # Check for "Select:" (multi-select cue) in the text
-                if re.search(r'\bSelect\b', combined, re.I) and not re.search(r'dropdown', combined, re.I):
-                    comp_type = 'multi-select'
-                else:
-                    comp_type = self._infer_type_with_options(combined.lower(), options)
+                comp_type = self._infer_type_with_options(combined.lower(), options)
             else:
                 comp_type = self._infer_type_from_text(combined.lower())
 
@@ -559,7 +602,6 @@ class StrategyCanvasParser:
     # ═══════════════════════════════════════════
 
     def _extract_label_desc(self, block: str) -> Tuple[str, str]:
-        """Extract label and description from a question block."""
         first_line = block.split('\n')[0].strip()
 
         # "N. Label: Description"
@@ -597,35 +639,43 @@ class StrategyCanvasParser:
             desc = m6.group(2).strip() if m6.group(2) else label
             return label, desc or label
 
-        # "text?" (bare question)
+        # "Label? " (bare question ending with ?)
         if '?' in first_line:
+            # Try "Label: question?" pattern across full line
+            cm = re.match(r'(.+?):\s+(.+\?)', first_line)
+            if cm:
+                return cm.group(1).strip(), cm.group(2).strip()
             text = first_line.rstrip('?').strip()
-            return self._label_from_text(text), first_line.strip()
+            return self._label_from_text(first_line), first_line.strip()
 
         # Fallback
         return self._label_from_text(first_line), first_line.strip()
 
     def _label_from_text(self, text: str) -> str:
-        """Generate a short label from question text."""
         clean = text.rstrip('?').strip()
-        # If short enough, use as-is
         if len(clean) <= 40:
             return clean
-        # Use first few meaningful words
+        # Extract meaningful words, excluding filler/stop words
         skip = {'so', 'uh', 'like', 'basically', 'also', 'and', 'the', 'a', 'an',
                 'we', 'you', 'they', 'is', 'are', 'were', 'was', 'do', 'does',
                 'for', 'on', 'in', 'to', 'of', 'with', 'how', 'what', 'which',
-                "we're", "you're", 'your', 'our'}
+                "we're", "you're", 'your', 'our', 'it', 'that', 'this', 'be',
+                'if', 'or', 'but', 'not', 'just', 'all', 'about', 'those',
+                'guys', 'even', 'still', 'some', 'them', 'us', 'let',
+                'need', 'want', 'know', 'think', 'deal', 'first', 'off',
+                'have', 'has', 'had', 'can', 'could', 'would', 'should',
+                'honestly', 'regarding', 'currently', 'right', 'now',
+                'whether', "it's", 'its'}
         words = clean.split()
-        meaningful = [w for w in words if w.lower().strip(',') not in skip][:5]
-        return ' '.join(meaningful) if meaningful else clean[:40]
+        meaningful = [w for w in words if w.lower().strip('.,;:!?') not in skip and len(w) > 1][:5]
+        result = ' '.join(meaningful).strip('.,;:!? ')
+        return result.title() if result else clean[:40]
 
     # ═══════════════════════════════════════════
     # TYPE DETECTION
     # ═══════════════════════════════════════════
 
     def _detect_explicit_type(self, text: str) -> Optional[str]:
-        """Detect explicitly stated component type."""
         # "Type: X" or "Component: X"
         m1 = re.search(r'(?:Type|Component)\s*:\s*(\S[\S ]*?)(?:\n|$)', text, re.I)
         if m1:
@@ -633,37 +683,46 @@ class StrategyCanvasParser:
             if mapped:
                 return mapped
 
-        # "Options (radio-card):" or "(radio-card)"
+        # "Options (radio-card):" — type in parentheses after Options
         m2 = re.search(r'Options?\s*\(([^)]+)\)', text, re.I)
         if m2:
             mapped = self._map_type_string(m2.group(1).strip())
             if mapped:
                 return mapped
 
-        # Parenthesized type at end of line: "... (radio-card)" or "(Use radio-cards for: ...)"
+        # "(Use radio-cards for: ...)" or "(radio-card)"
         m3 = re.search(r'\((?:Use\s+)?([a-z][\w-]+?)(?:\s+for|\s*\))', text, re.I)
         if m3:
-            mapped = self._map_type_string(m3.group(1).strip())
-            if mapped:
-                return mapped
+            candidate = m3.group(1).strip()
+            # Exclude common false positives
+            if candidate.lower() not in {'e.g', 'eg', 'i.e', 'ie', 'for', 'like', 'such', 'also'}:
+                mapped = self._map_type_string(candidate)
+                if mapped:
+                    return mapped
 
-        # Parenthesized type hints like "(Radio: ...)" "(Multi: ...)" "(Likert: ...)"
+        # "(Radio: ...)" "(Multi: ...)" "(Likert: ...)"
         m4 = re.search(r'\((\w+)\s*:', text)
         if m4:
-            mapped = self._map_type_string(m4.group(1).strip())
-            if mapped:
-                return mapped
+            candidate = m4.group(1).strip()
+            if candidate.lower() not in {'e.g', 'eg', 'i.e', 'ie', 'e', 'phases'}:
+                mapped = self._map_type_string(candidate)
+                if mapped:
+                    return mapped
 
-        # Standalone type word in "Label: Type [options]" or "Label: Type 0-100"
-        # Check if description starts with a type name
+        # ": radio-card [opts]" or ": Slider 0-100"
         m5 = re.search(r':\s*(radio[- ]?card|multi[- ]?select|tagify|slider|likert|date[- ]?range|dropdown)\b', text, re.I)
         if m5:
             mapped = self._map_type_string(m5.group(1).strip())
             if mapped:
                 return mapped
 
-        # "radio-card & multi-select" pattern (exec summary)
-        m6 = re.search(r'\b(radio[- ]?card|multi[- ]?select|tagify|slider|likert|date[- ]?range|dropdown)\b', text, re.I)
+        # Standalone type word anywhere in text (but be careful not to match inside sentences)
+        # Only match when it's clearly a type reference, not part of a description
+        type_word_re = re.compile(
+            r'(?:^|\s|[(\[,])(radio[- ]?card|multi[- ]?select|tagify|slider|likert|date[- ]?range|dropdown)(?:\s|[)\].,;:]|$)',
+            re.I
+        )
+        m6 = type_word_re.search(text)
         if m6:
             mapped = self._map_type_string(m6.group(1).strip())
             if mapped:
@@ -672,8 +731,7 @@ class StrategyCanvasParser:
         return None
 
     def _map_type_string(self, raw: str) -> Optional[str]:
-        """Map a raw string to a valid component type."""
-        r = raw.lower().strip().rstrip('s')  # "radio-cards" -> "radio-card"
+        r = raw.lower().strip().rstrip('s')
         direct = {
             'radio-card': 'radio-card', 'radio': 'radio-card', 'radio card': 'radio-card',
             'radio-button': 'radio-card', 'radio button': 'radio-card',
@@ -682,6 +740,7 @@ class StrategyCanvasParser:
             'tagify': 'tagify', 'tag': 'tagify', 'tag-input': 'tagify',
             'chip': 'tagify', 'tag input': 'tagify',
             'slider': 'slider', 'range-slider': 'slider', 'range slider': 'slider',
+            'slide': 'slider',
             'likert': 'likert', 'likert-scale': 'likert', 'likert scale': 'likert',
             'date-range': 'date-range', 'date range': 'date-range', 'daterange': 'date-range',
             'date-range-picker': 'date-range',
@@ -690,17 +749,16 @@ class StrategyCanvasParser:
         }
         if r in direct:
             return direct[r]
-        # Partial match
         for key, val in direct.items():
             if key in r or r in key:
                 return val
         return None
 
     def _infer_type_with_options(self, text: str, options: List[str]) -> str:
-        multi_cues = ['select all', 'all that apply', 'check all', 'check the boxes']
+        multi_cues = ['select all', 'all that apply', 'check all', 'check the boxes', 'check that apply']
         if any(c in text for c in multi_cues):
             return 'multi-select'
-        dropdown_cues = ['dropdown', 'select from']
+        dropdown_cues = ['dropdown', 'select from', 'choose from', 'choose one']
         if any(c in text for c in dropdown_cues):
             return 'dropdown'
         if len(options) <= 6:
@@ -708,8 +766,9 @@ class StrategyCanvasParser:
         return 'multi-select'
 
     def _infer_type_from_text(self, text: str) -> str:
-        # Check NL cues (order: specific → general)
-        for comp_type in ['date-range', 'likert', 'slider', 'tagify', 'dropdown', 'multi-select', 'radio-card']:
+        # Order matters: check specific types first, then general ones
+        # likert must come before date-range because "from 1 to 5" can match date patterns
+        for comp_type in ['likert', 'slider', 'date-range', 'tagify', 'dropdown', 'multi-select', 'radio-card']:
             for cue in self.nl_cues.get(comp_type, []):
                 if cue in text:
                     return comp_type
@@ -719,11 +778,76 @@ class StrategyCanvasParser:
     # OPTIONS EXTRACTION
     # ═══════════════════════════════════════════
 
+    def _extract_options_from_meta(self, meta_opts_text: str) -> List[str]:
+        """Extract options specifically from a classified meta_opts block."""
+        if not meta_opts_text:
+            return []
+
+        options = []
+        lines = meta_opts_text.split('\n')
+
+        # First line is the "Options (type):" header, rest are items
+        first_line = lines[0].strip()
+
+        # Get content after "Options...:" on first line (if any inline content)
+        inline_m = re.match(r'Options?\s*(?:\([^)]*\))?\s*:\s*(.+)', first_line, re.I)
+        inline_content = inline_m.group(1).strip() if inline_m else ''
+
+        # Collect bullet items from remaining lines
+        bullet_items = []
+        for line in lines[1:]:
+            stripped = line.strip()
+            if not stripped:
+                continue
+            # Bullet items: "- text", "* text", "* A) text"
+            bm = re.match(r'^[-*]\s+(.+)', stripped)
+            if bm:
+                item = bm.group(1).strip()
+                # Strip "A) " prefix
+                item = re.sub(r'^\(?[A-Z]\)\s*', '', item)
+                if item:
+                    bullet_items.append(item)
+            # Also handle lines starting with "A) ", "B) " directly
+            elif re.match(r'^\(?[A-Z]\)\s+', stripped):
+                item = re.sub(r'^\(?[A-Z]\)\s*', '', stripped).strip()
+                if item:
+                    bullet_items.append(item)
+
+        if bullet_items:
+            return bullet_items
+
+        # If no bullet items, try inline content
+        if inline_content:
+            return self._parse_inline_options(inline_content)
+
+        return []
+
+    def _parse_inline_options(self, val: str) -> List[str]:
+        """Parse inline options from a single line of text."""
+        # Skip slider range notation
+        if re.search(r'\d+\s*\(', val) or re.search(r'\[(?:Start|Select|End)', val, re.I):
+            return []
+
+        # Try "A) B) C)" pattern
+        abc = re.findall(r'(?:^|\s)\(?([A-Z])\)\s*([^A-Z\n(]+?)(?=\s*\(?[A-Z]\)|$)', val, re.M)
+        if abc:
+            opts = [opt_text.strip().rstrip(',.') for _, opt_text in abc if opt_text.strip()]
+            if opts:
+                return opts
+
+        # Comma-separated
+        items = re.split(r',\s*', val.rstrip('.'))
+        items = [i.strip() for i in items if i.strip()]
+        if len(items) >= 2:
+            return items
+
+        return []
+
     def _extract_options(self, text: str) -> List[str]:
-        """Extract options from various formats."""
+        """Extract options from various formats within combined text."""
         options = []
 
-        # 1. "Options (type):" or "Options:" followed by bullet list
+        # 1. "Options (type):" followed by bullet list (possibly after blank lines)
         m = re.search(r'Options?\s*(?:\([^)]*\))?\s*:\s*\n((?:\s*[-*]\s*.+\n?)+)', text, re.I)
         if m:
             for line in m.group(1).split('\n'):
@@ -734,45 +858,43 @@ class StrategyCanvasParser:
             if options:
                 return options
 
-        # 2. "Options (type):" followed by "* text" lines
-        m2 = re.search(r'Options?\s*(?:\([^)]*\))?\s*:\s*\n((?:\s*\*\s*.+\n?)+)', text, re.I)
-        if m2:
-            for line in m2.group(1).split('\n'):
-                cleaned = re.sub(r'^\s*\*\s*', '', line).strip()
-                cleaned = re.sub(r'^\(?[A-Z]\)\s*', '', cleaned)
-                if cleaned:
-                    options.append(cleaned)
-            if options:
-                return options
-
-        # 3. "Options (type): val1, val2, val3." on single line
+        # 2. "Options (type): val1, val2" single line
         m3 = re.search(r'Options?\s*(?:\([^)]*\))?\s*:\s*([^\n]+)', text, re.I)
         if m3:
             val = m3.group(1).strip()
-            # Skip if it's a slider range notation
-            if re.search(r'\d+\s*\(', val):
-                pass
-            # Skip if it contains "[Start" or "[Select" (date-range)
-            elif re.search(r'\[(?:Start|Select|End)', val, re.I):
-                pass
-            else:
-                # Try A) B) C) pattern
-                abc = re.findall(r'(?:^|\s)\(?([A-Z])\)\s*([^A-Z\n(]+?)(?=\s*\(?[A-Z]\)|$)', val, re.M)
-                if abc:
-                    for letter, opt_text in abc:
-                        cleaned = opt_text.strip().rstrip(',.')
-                        if cleaned:
-                            options.append(cleaned)
-                    if options:
-                        return options
+            result = self._parse_inline_options(val)
+            if result:
+                return result
 
-                # Try comma-separated
-                items = re.split(r',\s*', val.rstrip('.'))
-                items = [i.strip() for i in items if i.strip()]
-                if len(items) >= 2:
-                    return items
+        # 3. Bracket array: [val1, val2, val3] but NOT [Suggestions:] or [0: label]
+        for bracket_m in re.finditer(r'\[([^\]]+)\]', text):
+            inner = bracket_m.group(1)
+            # Skip slider ranges: [0: label] or [Start Date]
+            if re.search(r'\d+\s*:', inner) or re.search(r'start|end|select|suggestions?', inner, re.I):
+                continue
+            items = [x.strip().strip('"\'') for x in inner.split(',') if x.strip()]
+            if len(items) >= 2:
+                return items
 
-        # 4. Inline A) B) C) D) anywhere in text
+        # 4. Parenthesized options: (val1, val2, val3)
+        # But exclude (e.g., ...) and (Phases ...) patterns
+        for paren_m in re.finditer(r'\(([^)]*(?:,|/)[^)]*)\)', text):
+            inner = paren_m.group(1)
+            # Skip "e.g., ..." patterns
+            if re.match(r'e\.g\.', inner, re.I):
+                continue
+            # Skip if it looks like a description, not options
+            if len(inner) > 200:
+                continue
+            sep = '/' if '/' in inner else ','
+            items = [x.strip().strip('"\'') for x in inner.split(sep) if x.strip()]
+            # Clean "or" from last item
+            if items and items[-1].lower().startswith('or '):
+                items[-1] = items[-1][3:].strip()
+            if len(items) >= 2:
+                return items
+
+        # 5. "A) B) C) D)" pattern inline
         abc_options = re.findall(r'\(?([A-Z])\)\s*([^A-Z\n(]+?)(?=\s*\(?[A-Z]\)|\n|$)', text, re.M)
         if abc_options:
             for letter, opt_text in abc_options:
@@ -782,37 +904,14 @@ class StrategyCanvasParser:
             if options:
                 return options
 
-        # 5. Bracket array: [val1, val2, val3]
-        bracket_m = re.search(r'\[([^\]]+)\]', text)
-        if bracket_m:
-            inner = bracket_m.group(1)
-            # Skip slider ranges: [0: label] -- [100: label]
-            if re.search(r'\d+\s*:', inner):
-                return []
-            # Skip date-range hints: [Start Date]
-            if re.search(r'start|end|select', inner, re.I):
-                return []
-            items = [x.strip().strip('"\'') for x in inner.split(',') if x.strip()]
-            if len(items) >= 2:
-                return items
-
-        # 6. Parenthesized options: (val1, val2, val3) or (val1 / val2 / val3)
-        paren_m = re.search(r'\((?:(?:Options|for)\s*:?\s*)?([^)]*(?:,|/)[^)]*)\)', text, re.I)
-        if paren_m:
-            inner = paren_m.group(1)
-            sep = '/' if '/' in inner else ','
-            items = [x.strip() for x in inner.split(sep) if x.strip()]
-            if len(items) >= 2:
-                return items
-
-        # 7. Slash-separated after colon: "Managed / Staff Aug / Fixed"
-        slash_m = re.search(r':\s*([A-Z][^.?]+/[^.?]+)', text)
+        # 6. Slash-separated after colon: "... / Staff Aug / Fixed Project"
+        slash_m = re.search(r'(?::|one:)\s*([A-Z][^.?]+/[^.?]+)', text)
         if slash_m:
             items = [x.strip() for x in slash_m.group(1).split('/') if x.strip()]
             if len(items) >= 2:
                 return items
 
-        # 8. "Select:" followed by items (brainstorm format = multi-select)
+        # 7. "Select:" followed by items
         select_m = re.search(r'Select\s*:\s*([^\n]+)', text, re.I)
         if select_m:
             val = select_m.group(1).strip()
@@ -824,7 +923,6 @@ class StrategyCanvasParser:
         return options
 
     def _extract_tagify_suggestions(self, text: str) -> List[str]:
-        """Extract tagify suggestions."""
         # [Suggestions: "item1", "item2"]
         m = re.search(r'\[Suggestions?\s*:\s*(.+?)\]', text, re.I)
         if m:
@@ -845,12 +943,10 @@ class StrategyCanvasParser:
             if len(items) >= 2:
                 return items
 
-        # Bullet list items under "Options (tagify):" or similar tagify context
+        # Bullet list items under tagify context
         if re.search(r'tagify', text, re.I):
-            # Find bullet items
             bullets = re.findall(r'^\s*[*\-]\s+(.+)$', text, re.M)
             if bullets:
-                # Check if bullets contain [Suggestions:] or are just items
                 for b in bullets:
                     sugg_in_bullet = re.search(r'\[Suggestions?\s*:\s*(.+?)\]', b, re.I)
                     if sugg_in_bullet:
@@ -895,7 +991,7 @@ class StrategyCanvasParser:
             rm = re.search(r'(\d+)\s*(?:to|-)\s*(\d+)', text)
             if rm:
                 mn, mx = int(rm.group(1)), int(rm.group(2))
-                if mx > mn:
+                if mx > mn and mx - mn > 5:
                     return {'min': mn, 'max': mx, 'step': max(1, (mx - mn) // 10), 'unit': ''}
 
         # "0 <-----> 100" pattern
@@ -998,11 +1094,15 @@ class StrategyCanvasParser:
             if comp_type == 'slider':
                 cfg = {'min': 0, 'max': 100, 'step': 1, 'unit': ''}
                 if min_v:
-                    try: cfg['min'] = int(min_v)
-                    except: pass
+                    try:
+                        cfg['min'] = int(min_v)
+                    except ValueError:
+                        pass
                 if max_v:
-                    try: cfg['max'] = int(max_v)
-                    except: pass
+                    try:
+                        cfg['max'] = int(max_v)
+                    except ValueError:
+                        pass
                 q['sliderConfig'] = cfg
             elif comp_type == 'likert':
                 cfg = {'min': 1, 'max': 5, 'step': 1, 'labels': {'1': 'Low', '5': 'High'}}
@@ -1011,7 +1111,8 @@ class StrategyCanvasParser:
                     try:
                         cfg['min'] = int(parts[0].strip())
                         cfg['max'] = int(parts[1].strip())
-                    except: pass
+                    except ValueError:
+                        pass
                 q['sliderConfig'] = cfg
             elif comp_type == 'textarea':
                 q['minHeight'] = 120
@@ -1022,7 +1123,7 @@ class StrategyCanvasParser:
             'clientName': 'Generated Canvas',
             'sections': [{'id': 'phase-1', 'title': 'Questionnaire', 'description': '',
                           'phase': 1, 'color': 'blue', 'questions': questions}],
-            'metadata': {'generatedAt': 'auto', 'parserVersion': '6.0', 'stats': dict(self.stats)},
+            'metadata': {'generatedAt': 'auto', 'parserVersion': '7.0', 'stats': dict(self.stats)},
         }
 
     def _field(self, body: str, name: str) -> Optional[str]:
@@ -1051,41 +1152,63 @@ class StrategyCanvasParser:
     def _parse_prose(self, text: str) -> List[Dict]:
         """Extract questions from unstructured prose/conversation."""
         questions = []
-        # Split into sentence-like chunks
-        chunks = re.split(r'(?<=[.!?])\s+', text)
+        # Split on sentence boundaries but keep context
+        # Split on ?, !, or . followed by space and capital letter (sentence boundary)
+        chunks = re.split(r'(?<=[.!])\s+(?=[A-Z])|(?<=\?)\s+', text)
 
         q_num = 0
         seen = set()
+        pending_context = ''
 
         for chunk in chunks:
             chunk = chunk.strip()
-            if not chunk or len(chunk) < 15:
+            if not chunk or len(chunk) < 10:
+                pending_context += ' ' + chunk
                 continue
+
+            # Clean filler words for analysis
+            clean_chunk = re.sub(r'\b(uh|um|like|basically|you know|so)\b', '', chunk, flags=re.I).strip()
 
             has_q = '?' in chunk
             has_instr = any(p in chunk.lower() for p in [
-                'give us', 'let us know', 'tell us', 'we need',
+                'give us', 'let us know', 'tell us', 'we need to know',
                 'on a scale', 'rate ', 'provide a', 'provide the',
+                'throw some', 'drop some', 'list some',
             ])
 
             if not has_q and not has_instr:
+                pending_context += ' ' + chunk
                 continue
 
-            # Dedup by first 30 chars
-            sig = chunk[:30].lower()
+            # Dedup
+            sig = clean_chunk[:40].lower()
             if sig in seen:
                 continue
             seen.add(sig)
 
             q_num += 1
-            label = self._label_from_text(chunk)
-            comp_type = self._infer_type_from_text(chunk.lower())
+            label = self._prose_label(clean_chunk)
+            comp_type = self._detect_explicit_type(chunk) or self._infer_type_from_text(chunk.lower())
             options = []
 
-            # Try to find inline options
-            or_m = re.search(r'(?:is it|whether|are you)\s+(.+?)\s+or\s+(.+?)(?:\?|,|\.|$)', chunk, re.I)
+            # Try to find inline options from "X or Y" patterns
+            or_m = re.search(r'(?:is it|whether|are you|using)\s+(.+?)\s+or\s+(?:is it\s+)?(.+?)(?:\?|,|\.|$)', chunk, re.I)
             if or_m:
-                options = [or_m.group(1).strip(), or_m.group(2).strip()]
+                opt1 = or_m.group(1).strip().rstrip(',')
+                opt2 = or_m.group(2).strip().rstrip('?.,')
+                # Only use if options are reasonable length
+                if len(opt1) < 60 and len(opt2) < 60:
+                    options = [opt1, opt2]
+
+            # Try to find inline options from "X, Y, or Z" comma lists
+            if not options:
+                list_m = re.search(r'(?:whether|is it|are you|between)\s+(?:the\s+)?(.+?)(?:\?|$)', chunk, re.I)
+                if list_m:
+                    candidate = list_m.group(1)
+                    items = re.split(r',\s*(?:or\s+)?|\s+or\s+', candidate)
+                    items = [x.strip().rstrip('?.') for x in items if len(x.strip()) > 1 and len(x.strip()) < 60]
+                    if len(items) >= 2:
+                        options = items
 
             if options and comp_type == 'textarea':
                 comp_type = 'radio-card'
@@ -1093,21 +1216,52 @@ class StrategyCanvasParser:
             self.stats[comp_type] += 1
 
             q = {
-                'id': f'q{q_num}', 'label': label, 'description': chunk,
-                'icon': self._infer_icon(label), 'componentType': comp_type,
+                'id': f'q{q_num}', 'label': label, 'description': clean_chunk,
+                'icon': self._infer_icon(label + ' ' + clean_chunk),
+                'componentType': comp_type,
                 'placeholder': 'Share your thoughts...', 'reasoning': '', 'required': True,
             }
             if options:
                 q['options'] = options
             if comp_type == 'slider':
-                q['sliderConfig'] = self._infer_slider_config(label, chunk)
+                q['sliderConfig'] = self._infer_slider_config(label, clean_chunk)
             elif comp_type == 'likert':
-                q['sliderConfig'] = self._infer_likert_config(label, chunk)
+                q['sliderConfig'] = self._infer_likert_config(label, clean_chunk)
             elif comp_type == 'textarea':
                 q['minHeight'] = 120
+            elif comp_type == 'tagify':
+                # Try to extract suggestions from inline content
+                eg = re.search(r'(?:like|e\.g\.,?|such as)\s+(.+?)(?:\.|$)', chunk, re.I)
+                if eg:
+                    items = re.split(r',\s*(?:or\s+)?|\s+or\s+', eg.group(1))
+                    items = [x.strip().rstrip('?.') for x in items if len(x.strip()) > 1]
+                    if items:
+                        q['options'] = items
             questions.append(q)
+            pending_context = ''
 
         return questions
+
+    def _prose_label(self, text: str) -> str:
+        """Generate a clean, meaningful label from prose text."""
+        clean = text.rstrip('?').strip()
+
+        # If there's a clear topic pattern: "about X" or "regarding X"
+        topic_m = re.search(r'(?:about|regarding|on|for)\s+(?:the\s+)?(?:your\s+)?(.+?)(?:\?|,|\.|\s*[-—]|$)', clean, re.I)
+        if topic_m:
+            topic = topic_m.group(1).strip()
+            if 5 < len(topic) < 50:
+                return topic.title()
+
+        # Try to extract the subject being asked about
+        subject_m = re.search(r'(?:how|what|which|where|when)\s+(?:do you|does your|is your|are your|is the)\s+(.+?)(?:\?|$)', clean, re.I)
+        if subject_m:
+            subj = subject_m.group(1).strip().rstrip('?')
+            if len(subj) < 50:
+                return subj.title()
+
+        # Fall back to keyword extraction
+        return self._label_from_text(clean)
 
     # ── Self-Learning ──
 
