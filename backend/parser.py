@@ -836,8 +836,8 @@ class StrategyCanvasParser:
                 return items
             return [x.strip().strip('"\'') for x in inner.split(',') if x.strip()]
 
-        # "Suggestions: item1, item2" (standalone block)
-        m2 = re.search(r'Suggestions?\s*:\s*(.+?)(?:\n\n|\Z)', text, re.I | re.S)
+        # "Suggestions: item1, item2" (standalone block or inline)
+        m2 = re.search(r'Suggestions?\s*:\s*(.+?)(?:\n\n|\n(?=[A-Z])|\Z)', text, re.I | re.S)
         if m2:
             inner = m2.group(1).strip()
             items = re.findall(r'"([^"]+)"', inner)
@@ -846,6 +846,20 @@ class StrategyCanvasParser:
             items = [x.strip().strip('"\'').strip('.') for x in inner.split(',') if x.strip()]
             if len(items) >= 2:
                 return items
+
+        # Bullet list items under "Options (tagify):" or similar tagify context
+        if re.search(r'tagify', text, re.I):
+            # Find bullet items
+            bullets = re.findall(r'^\s*[*\-]\s+(.+)$', text, re.M)
+            if bullets:
+                # Check if bullets contain [Suggestions:] or are just items
+                for b in bullets:
+                    sugg_in_bullet = re.search(r'\[Suggestions?\s*:\s*(.+?)\]', b, re.I)
+                    if sugg_in_bullet:
+                        inner = sugg_in_bullet.group(1)
+                        items = re.findall(r'"([^"]+)"', inner)
+                        if items:
+                            return items
 
         # Inline "e.g., X, Y, Z" in tagify context
         if re.search(r'tagify|tags?|chips?', text, re.I):
