@@ -5,6 +5,8 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 const WS_URL = BACKEND_URL.replace(/^http/, 'ws') + '/api/ws/canvas';
 
+const DEBOUNCE_MS = 600;
+
 export const useCollaborativeCanvas = (canvasId, clientName = '') => {
   const [state, setState] = useState({});
   const [isSaving, setIsSaving] = useState(false);
@@ -18,6 +20,13 @@ export const useCollaborativeCanvas = (canvasId, clientName = '') => {
   const stateRef = useRef(state);
   const saveTimeoutRef = useRef(null);
   const typingTimeoutsRef = useRef({});
+
+  // Track which fields the LOCAL user is actively editing (typing in)
+  const activeFieldsRef = useRef(new Set());
+  const activeFieldTimersRef = useRef({});
+
+  // Debounce timers for WS field broadcasts
+  const broadcastTimersRef = useRef({});
 
   // Keep ref in sync
   useEffect(() => {
@@ -46,7 +55,6 @@ export const useCollaborativeCanvas = (canvasId, clientName = '') => {
 
     let ws;
     let reconnectTimer;
-    let pingInterval;
 
     const connect = () => {
       ws = new WebSocket(`${WS_URL}/${canvasId}`);
@@ -70,14 +78,16 @@ export const useCollaborativeCanvas = (canvasId, clientName = '') => {
           }
 
           if (msg.type === 'field_update') {
-            // Another user changed a field — merge into local state
+            // FIELD LOCKING: If this user is actively editing this field,
+            // IGNORE the remote update to prevent text from disappearing
+            if (activeFieldsRef.current.has(msg.field_id)) {
+              return;
+            }
             setState(prev => ({ ...prev, [msg.field_id]: msg.value }));
           }
 
           if (msg.type === 'typing') {
-            // Show typing indicator for this field
             setTypingFields(prev => ({ ...prev, [msg.field_id]: msg.user_id }));
-            // Clear after 2s
             if (typingTimeoutsRef.current[msg.field_id]) {
               clearTimeout(typingTimeoutsRef.current[msg.field_id]);
             }
@@ -96,7 +106,6 @@ export const useCollaborativeCanvas = (canvasId, clientName = '') => {
 
       ws.onclose = () => {
         setWsConnected(false);
-        // Auto-reconnect after 2s
         reconnectTimer = setTimeout(connect, 2000);
       };
 
@@ -109,7 +118,6 @@ export const useCollaborativeCanvas = (canvasId, clientName = '') => {
 
     return () => {
       clearTimeout(reconnectTimer);
-      clearInterval(pingInterval);
       if (wsRef.current) {
         wsRef.current.close();
         wsRef.current = null;
@@ -117,48 +125,75 @@ export const useCollaborativeCanvas = (canvasId, clientName = '') => {
     };
   }, [canvasId]);
 
-  // Send a field update via WebSocket
+  // Mark a field as "actively being edited" by the local user.
+  // While active, remote updates for this field are ignored.
+  const markFieldActive = useCallback((fieldId) => {
+    activeFieldsRef.current.add(fieldId);
+    // Clear any existing timeout for this field
+    if (activeFieldTimersRef.current[fieldId]) {
+      clearTimeout(activeFieldTimersRef.current[fieldId]);
+    }
+    // Auto-release lock after 3 seconds of inactivity
+    activeFieldTimersRef.current[fieldId] = setTimeout(() => {
+      activeFieldsRef.current.delete(fieldId);
+    }, 3000);
+  }, []);
+
+  // Send a field update — debounced to avoid broadcasting every keystroke
   const updateField = useCallback((fieldId, value) => {
+    // Immediately update local state
     const newState = { ...stateRef.current, [fieldId]: value };
     setState(newState);
 
-    // Broadcast via WebSocket
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({
-        type: 'field_update',
-        field_id: fieldId,
-        value: value,
-        client_name: clientName,
-      }));
-    } else {
-      // Fallback: HTTP save if WS is down
-      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-      saveTimeoutRef.current = setTimeout(async () => {
-        setIsSaving(true);
-        try {
-          await axios.post(`${API}/canvas/save`, {
-            canvas_id: canvasId,
-            client_name: clientName,
-            answers: newState
-          });
-        } catch (err) {
-          console.error('HTTP save failed:', err);
-        } finally {
-          setIsSaving(false);
-        }
-      }, 800);
-    }
-  }, [canvasId, clientName]);
+    // Mark this field as actively being edited
+    markFieldActive(fieldId);
 
-  // Send typing indicator
+    // DEBOUNCE: Clear existing timer for this field, set a new one
+    if (broadcastTimersRef.current[fieldId]) {
+      clearTimeout(broadcastTimersRef.current[fieldId]);
+    }
+
+    broadcastTimersRef.current[fieldId] = setTimeout(() => {
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({
+          type: 'field_update',
+          field_id: fieldId,
+          value: value,
+          client_name: clientName,
+        }));
+      } else {
+        // Fallback: HTTP save if WS is down
+        if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+        saveTimeoutRef.current = setTimeout(async () => {
+          setIsSaving(true);
+          try {
+            await axios.post(`${API}/canvas/save`, {
+              canvas_id: canvasId,
+              client_name: clientName,
+              answers: stateRef.current,
+            });
+          } catch (err) {
+            console.error('HTTP save failed:', err);
+          } finally {
+            setIsSaving(false);
+          }
+        }, 300);
+      }
+    }, DEBOUNCE_MS);
+  }, [canvasId, clientName, markFieldActive]);
+
+  // Send typing indicator (debounced separately)
   const sendTyping = useCallback((fieldId) => {
+    // Mark field as actively edited
+    markFieldActive(fieldId);
+
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({
         type: 'typing',
         field_id: fieldId,
       }));
     }
-  }, []);
+  }, [markFieldActive]);
 
   const getFieldValue = useCallback((fieldId) => {
     return state[fieldId] || '';
