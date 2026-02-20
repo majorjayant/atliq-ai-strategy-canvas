@@ -756,7 +756,7 @@ class StrategyCanvasParser:
             if len(items) >= 2:
                 return items
 
-        # 8. "Select:" or "Select " followed by CSV: "Kafka/Snowflake/Models"
+        # 8. "Select:" followed by items (brainstorm format = multi-select)
         select_m = re.search(r'Select\s*:\s*([^\n]+)', text, re.I)
         if select_m:
             val = select_m.group(1).strip()
