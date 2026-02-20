@@ -453,7 +453,11 @@ class StrategyCanvasParser:
             elif likert_cfg:
                 comp_type = 'likert'
             elif options:
-                comp_type = self._infer_type_with_options(combined.lower(), options)
+                # Check for "Select:" (multi-select cue) in the text
+                if re.search(r'\bSelect\b', combined, re.I) and not re.search(r'dropdown', combined, re.I):
+                    comp_type = 'multi-select'
+                else:
+                    comp_type = self._infer_type_with_options(combined.lower(), options)
             else:
                 comp_type = self._infer_type_from_text(combined.lower())
 
