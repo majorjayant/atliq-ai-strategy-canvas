@@ -350,7 +350,6 @@ class StrategyCanvasParser:
                 if (is_q_anchor or is_label_q) and current_lines:
                     blocks.append('\n'.join(current_lines))
                     current_lines = [l]
-                    has_split = True
                 else:
                     current_lines.append(l)
 
