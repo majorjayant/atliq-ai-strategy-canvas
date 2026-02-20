@@ -296,69 +296,66 @@ class StrategyCanvasParser:
         return questions, global_q
 
     def _split_into_blocks(self, content: str) -> List[str]:
-        """Split on blank lines, and also split multi-line blocks that contain
-        multiple question-like lines (each 'Label: text' on its own line)."""
-        # First try splitting on double newlines
-        raw_blocks = re.split(r'\n\s*\n', content)
-        blocks = []
-
+        """Split content into blocks, properly separating questions from metadata."""
         meta_labels_re = re.compile(
             r'^(?:Context|Reasoning|Type|Component|Options?|Scale|Range|Value|Suggestions?|Goal|Best for|The Problem|Why)\s*(?:\([^)]*\))?\s*:',
             re.I
         )
+
+        q_anchor_re = re.compile(
+            r'^(?:\d+\.\s+|Question\s*:|The\s+Ask\s*:)',
+            re.I
+        )
+
+        # First split on double newlines
+        raw_blocks = re.split(r'\n\s*\n', content)
+        blocks = []
 
         for b in raw_blocks:
             b = b.strip()
             if not b:
                 continue
             lines = [l.strip() for l in b.split('\n') if l.strip()]
+
             if len(lines) <= 1:
                 blocks.append(b)
                 continue
 
-            # Count how many lines are question anchors (NOT metadata)
-            q_lines = 0
-            for l in lines:
-                if meta_labels_re.match(l):
-                    continue  # Skip metadata lines
-                if l.startswith('*') or l.startswith('-'):
-                    continue  # Skip bullet items
-                if re.match(r'\d+\.\s+', l):
-                    q_lines += 1
-                elif re.match(r'Question\s*:', l, re.I):
-                    q_lines += 1
-                elif re.match(r'The\s+Ask\s*:', l, re.I):
-                    q_lines += 1
-                elif re.match(r'[A-Z][A-Z _]+:\s', l):
-                    q_lines += 1
-                elif '?' in l and len(l) > 10:
-                    q_lines += 1
-                elif re.match(r'[A-Za-z][A-Za-z0-9 &/\-]{1,50}:\s+\S', l):
-                    q_lines += 1
+            # Strategy: walk through lines and split at question anchors
+            # This handles mixed content like: Context + Question + Options + Reasoning
+            current_lines = []
+            has_split = False
 
-            # If multiple question-like lines found, split into sub-blocks
-            if q_lines >= 2:
-                current_block_lines = []
-                for l in lines:
-                    is_meta = meta_labels_re.match(l) or l.startswith('*') or l.startswith('-')
-                    is_q = False
-                    if not is_meta:
-                        is_q = bool(
-                            re.match(r'\d+\.\s+', l) or
-                            re.match(r'Question\s*:', l, re.I) or
-                            re.match(r'[A-Z][A-Z _]+:\s', l) or
-                            ('?' in l and len(l) > 10) or
-                            re.match(r'[A-Za-z][A-Za-z0-9 &/\-]{1,50}:\s+\S', l)
-                        )
-                    if is_q and current_block_lines:
-                        blocks.append('\n'.join(current_block_lines))
-                        current_block_lines = [l]
-                    else:
-                        current_block_lines.append(l)
-                if current_block_lines:
-                    blocks.append('\n'.join(current_block_lines))
-            else:
-                blocks.append(b)
+            for l in lines:
+                is_q_anchor = bool(q_anchor_re.match(l))
+                is_label_q = False
+
+                if not is_q_anchor and not meta_labels_re.match(l) and not l.startswith('*') and not l.startswith('-'):
+                    # Check for "Label: text" that's a question
+                    cm = re.match(r'[A-Za-z][A-Za-z0-9 &/\-]{1,50}:\s+\S', l)
+                    if cm:
+                        # Only treat as question anchor if there's already content in current_lines
+                        # and this line has a question mark or substantial content
+                        if current_lines and ('?' in l or len(l) > 30):
+                            is_label_q = True
+
+                    # ALL_CAPS label
+                    if re.match(r'[A-Z][A-Z _]+:\s', l) and current_lines:
+                        is_label_q = True
+
+                    # Lines with ? when there's already a block
+                    if '?' in l and len(l) > 10 and current_lines:
+                        is_label_q = True
+
+                if (is_q_anchor or is_label_q) and current_lines:
+                    blocks.append('\n'.join(current_lines))
+                    current_lines = [l]
+                    has_split = True
+                else:
+                    current_lines.append(l)
+
+            if current_lines:
+                blocks.append('\n'.join(current_lines))
 
         return blocks
 
