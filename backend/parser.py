@@ -296,13 +296,47 @@ class StrategyCanvasParser:
         return questions, global_q
 
     def _split_into_blocks(self, content: str) -> List[str]:
-        """Split on blank lines, preserving multi-line blocks."""
+        """Split on blank lines, and also split multi-line blocks that contain
+        multiple question-like lines (each 'Label: text' on its own line)."""
         raw_blocks = re.split(r'\n\s*\n', content)
         blocks = []
         for b in raw_blocks:
             b = b.strip()
-            if b:
-                blocks.append(b)
+            if not b:
+                continue
+            # Check if this block has multiple question-like lines
+            lines = [l.strip() for l in b.split('\n') if l.strip()]
+            if len(lines) > 1:
+                # Count how many lines look like "Label: text" or "N. text" or "Question: text"
+                q_lines = sum(1 for l in lines if (
+                    re.match(r'\d+\.\s+', l) or
+                    re.match(r'Question\s*:', l, re.I) or
+                    re.match(r'The\s+Ask\s*:', l, re.I) or
+                    re.match(r'[A-Z][A-Z _]+:\s', l) or  # ALL_CAPS: text
+                    (re.match(r'[A-Za-z][A-Za-z0-9 &/\-]{1,50}:\s+\S', l) and '?' in l) or
+                    (re.match(r'[A-Za-z][A-Za-z0-9 &/\-]{1,50}:\s+\S', l) and
+                     not re.match(r'(?:Context|Reasoning|Type|Component|Options?|Scale|Range|Value|Suggestions?)\s*:', l, re.I))
+                ))
+                # If most lines are question-like, split into individual blocks
+                if q_lines >= len(lines) * 0.6 and q_lines >= 2:
+                    # Each line becomes its own block, BUT group continuation lines
+                    current_block_lines = []
+                    for l in lines:
+                        is_q = (
+                            re.match(r'\d+\.\s+', l) or
+                            re.match(r'Question\s*:', l, re.I) or
+                            re.match(r'[A-Z][A-Z _]+:\s', l) or
+                            re.match(r'[A-Za-z][A-Za-z0-9 &/\-]{1,50}:\s+\S', l)
+                        )
+                        if is_q and current_block_lines:
+                            blocks.append('\n'.join(current_block_lines))
+                            current_block_lines = [l]
+                        else:
+                            current_block_lines.append(l)
+                    if current_block_lines:
+                        blocks.append('\n'.join(current_block_lines))
+                    continue
+            blocks.append(b)
         return blocks
 
     def _classify_block(self, block: str) -> str:
