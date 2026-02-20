@@ -398,22 +398,22 @@ class StrategyCanvasParser:
                     # Check for "Label: text" that's a question
                     cm = re.match(r'[A-Za-z][A-Za-z0-9 &/\-]{1,50}:\s+\S', ln)
                     if cm:
-                        if current_lines and ('?' in l or len(l) > 30):
+                        if current_lines and ('?' in ln or len(ln) > 30):
                             is_label_q = True
 
                     # ALL_CAPS label
-                    if re.match(r'[A-Z][A-Z _]+:\s', l) and current_lines:
+                    if re.match(r'[A-Z][A-Z _]+:\s', ln) and current_lines:
                         is_label_q = True
 
                     # Lines with ? when there's already a block
-                    if '?' in l and len(l) > 10 and current_lines:
+                    if '?' in ln and len(ln) > 10 and current_lines:
                         is_label_q = True
 
                 if (is_q_anchor or is_label_q) and current_lines:
                     blocks.append('\n'.join(current_lines))
-                    current_lines = [l]
+                    current_lines = [ln]
                 else:
-                    current_lines.append(l)
+                    current_lines.append(ln)
 
             if current_lines:
                 blocks.append('\n'.join(current_lines))
