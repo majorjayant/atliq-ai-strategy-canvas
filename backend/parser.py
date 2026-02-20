@@ -313,7 +313,7 @@ class StrategyCanvasParser:
                     re.match(r'Question\s*:', l, re.I) or
                     re.match(r'The\s+Ask\s*:', l, re.I) or
                     re.match(r'[A-Z][A-Z _]+:\s', l) or  # ALL_CAPS: text
-                    (re.match(r'[A-Za-z][A-Za-z0-9 &/\-]{1,50}:\s+\S', l) and '?' in l) or
+                    ('?' in l and len(l) > 10) or  # Lines with question marks
                     (re.match(r'[A-Za-z][A-Za-z0-9 &/\-]{1,50}:\s+\S', l) and
                      not re.match(r'(?:Context|Reasoning|Type|Component|Options?|Scale|Range|Value|Suggestions?)\s*:', l, re.I))
                 ))
@@ -326,6 +326,7 @@ class StrategyCanvasParser:
                             re.match(r'\d+\.\s+', l) or
                             re.match(r'Question\s*:', l, re.I) or
                             re.match(r'[A-Z][A-Z _]+:\s', l) or
+                            ('?' in l and len(l) > 10) or
                             re.match(r'[A-Za-z][A-Za-z0-9 &/\-]{1,50}:\s+\S', l)
                         )
                         if is_q and current_block_lines:
