@@ -768,7 +768,7 @@ class StrategyCanvasParser:
 
                 # Try comma-separated
                 items = re.split(r',\s*', val.rstrip('.'))
-                items = [i.strip() for i in items if i.strip() and len(i.strip()) > 1]
+                items = [i.strip() for i in items if i.strip()]
                 if len(items) >= 2:
                     return items
 
