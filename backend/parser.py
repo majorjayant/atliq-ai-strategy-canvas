@@ -1223,7 +1223,7 @@ class StrategyCanvasParser:
             if or_m:
                 opt1 = or_m.group(1).strip().rstrip(',')
                 opt2 = or_m.group(2).strip().rstrip('?.,')
-                if len(opt1) < 40 and len(opt2) < 40:
+                if len(opt1) < 50 and len(opt2) < 50:
                     options = [opt1, opt2]
 
             # Try "X, Y, or Z" comma lists
