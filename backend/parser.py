@@ -382,7 +382,7 @@ class StrategyCanvasParser:
             b = b.strip()
             if not b:
                 continue
-            lines = [l.strip() for l in b.split('\n') if l.strip()]
+            lines = [ln.strip() for ln in b.split('\n') if ln.strip()]
 
             if len(lines) <= 1:
                 blocks.append(b)
@@ -390,13 +390,13 @@ class StrategyCanvasParser:
 
             current_lines = []
 
-            for l in lines:
-                is_q_anchor = bool(q_anchor_re.match(l))
+            for ln in lines:
+                is_q_anchor = bool(q_anchor_re.match(ln))
                 is_label_q = False
 
-                if not is_q_anchor and not meta_labels_re.match(l) and not l.startswith('*') and not l.startswith('-'):
+                if not is_q_anchor and not meta_labels_re.match(ln) and not ln.startswith('*') and not ln.startswith('-'):
                     # Check for "Label: text" that's a question
-                    cm = re.match(r'[A-Za-z][A-Za-z0-9 &/\-]{1,50}:\s+\S', l)
+                    cm = re.match(r'[A-Za-z][A-Za-z0-9 &/\-]{1,50}:\s+\S', ln)
                     if cm:
                         if current_lines and ('?' in l or len(l) > 30):
                             is_label_q = True
