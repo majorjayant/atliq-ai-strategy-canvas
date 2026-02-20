@@ -341,8 +341,8 @@ class StrategyCanvasParser:
                     i += 1
                 # Now grab bullet items or content until next blank line + non-bullet
                 while i < len(lines):
-                    l = lines[i].strip()
-                    if l == '':
+                    ln = lines[i].strip()
+                    if ln == '':
                         # Peek ahead: if next non-blank line is a bullet, keep going
                         j = i + 1
                         while j < len(lines) and lines[j].strip() == '':
@@ -352,7 +352,7 @@ class StrategyCanvasParser:
                             i += 1
                             continue
                         break
-                    elif re.match(r'[-*]\s', l) or re.match(r'\[', l) or re.match(r'\d+\s*[\(:]\s*\w', l):
+                    elif re.match(r'[-*]\s', ln) or re.match(r'\[', ln) or re.match(r'\d+\s*[\(:]\s*\w', ln):
                         merged.append(lines[i])
                         i += 1
                     else:
