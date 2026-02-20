@@ -792,7 +792,6 @@ class StrategyCanvasParser:
         if not meta_opts_text:
             return []
 
-        options = []
         lines = meta_opts_text.split('\n')
 
         # First line is the "Options (type):" header, rest are items
