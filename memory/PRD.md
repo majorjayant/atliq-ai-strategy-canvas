@@ -22,7 +22,7 @@ Build a "Strategy Canvas Generator" SaaS platform that intelligently parses raw 
 | `backend/server.py` | FastAPI app + WebSocket endpoint |
 | `backend/ws_manager.py` | WebSocket connection manager |
 | `frontend/src/hooks/useCollaborativeCanvas.js` | Client-side WS logic with debounce + field locking |
-| `frontend/src/pages/CanvasBuilder.jsx` | Text input → parse → preview → deploy |
+| `frontend/src/pages/CanvasBuilder.jsx` | Text input -> parse -> preview -> deploy |
 | `frontend/src/pages/CanvasEngine.jsx` | Interactive canvas with all component types |
 | `frontend/src/components/canvas/DynamicInput.jsx` | Renders all 8 component types |
 
@@ -34,10 +34,9 @@ Build a "Strategy Canvas Generator" SaaS platform that intelligently parses raw 
 - [x] Shareable canvas links
 - [x] Progress tracking per canvas
 - [x] Dashboard with stats
-- [x] Comprehensive documentation (README, ARCHITECTURE, DEPLOYMENT_GUIDE)
+- [x] Documentation updated to v7.0 (README, ARCHITECTURE, DEPLOYMENT_GUIDE) — Feb 2026
 
 ## Backlog
 - [ ] P1: Add collaboration explanation tooltip/help icon
 - [ ] P2: User authentication (login/signup)
-- [ ] P2: Refine documentation post-parser v7
 - [ ] P3: AI-powered parsing (LLM integration for unstructured text)
