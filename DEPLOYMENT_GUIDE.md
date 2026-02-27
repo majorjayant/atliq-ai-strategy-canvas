@@ -1,6 +1,6 @@
 # Complete Deployment Guide: GitHub + Netlify + Backend Hosting
 
-> **Version 3.0** — Updated for WebSocket collaborative editing support
+> **Version 7.0** — Updated for multi-format parser and debounced collaborative editing
 
 ## Step 1: Save to GitHub (from Emergent)
 
@@ -40,10 +40,11 @@ Your app needs MongoDB. Use **MongoDB Atlas** (free tier):
 
 ## Step 4: Deploy the Backend (FastAPI + WebSocket)
 
-Netlify only hosts static sites. Your FastAPI backend (which includes the WebSocket server) needs a real server that supports persistent connections.
+Netlify only hosts static sites. Your FastAPI backend (which includes the WebSocket server for real-time collaboration) needs a real server that supports persistent connections.
 
 ### Important: WebSocket Requirements
-Your hosting must support **WebSocket connections** (not just HTTP). Most modern platforms do, but verify:
+Your hosting must support **WebSocket connections** (not just HTTP). The collaborative editing feature (600ms debounced field sync, field-level locking, typing indicators) relies on persistent WebSocket connections.
+
 - Railway: WebSocket supported
 - Render: WebSocket supported
 - Fly.io: WebSocket supported
@@ -77,7 +78,7 @@ Your hosting must support **WebSocket connections** (not just HTTP). Most modern
    - **Build Command**: `pip install -r requirements.txt`
    - **Start Command**: `uvicorn server:app --host 0.0.0.0 --port $PORT`
 4. Add Environment Variables (same as Railway above)
-5. Note: Free tier sleeps after 15min inactivity (30s cold start, WebSocket reconnects automatically)
+5. Note: Free tier sleeps after 15min inactivity (30s cold start, WebSocket auto-reconnects after 2s)
 
 ### Option C: Fly.io
 
@@ -161,30 +162,32 @@ CORS_ORIGINS=https://your-app-name.netlify.app
 1. Visit `https://your-app-name.netlify.app` -> Dashboard should load with 5 canvases
 2. Open a canvas -> Progress bar should show "1 online" and "Live" status
 3. Open the **same canvas** in a second browser tab -> Should show "2 online"
-4. Type an answer in one tab -> It appears instantly in the other tab
-5. Create a new canvas from the Builder -> Should save to MongoDB Atlas
-6. Test the share link -> Should generate a working URL
+4. Type an answer in one tab -> After ~600ms pause, it appears in the other tab (debounced sync)
+5. Type quickly in both tabs simultaneously -> Text should NOT disappear (field-level locking)
+6. Create a new canvas from the Builder -> Paste various text formats (structured, shorthand, prose)
+7. Verify the parser correctly detects component types (radio-card, multi-select, tagify, slider, likert, date-range, dropdown)
+8. Test the share link -> Should generate a working URL
 
 ---
 
 ## Architecture Diagram
 
 ```
-                    ┌──────────────────┐
-                    │  MongoDB Atlas   │
-                    │  (Free M0 Tier)  │
-                    └────────▲─────────┘
-                             │
-┌──────────────────┐    ┌────┴────────────────┐
-│  Netlify (CDN)   │    │  Railway / Render    │
-│                  │    │                      │
-│  React Frontend  │    │  FastAPI Backend     │
-│  Static Files    │    │  + WebSocket Server  │
-│  $0/month        │    │  $0-5/month          │
-└────────┬─────────┘    └──────────▲───────────┘
-         │                         │
-         │  REST API (proxied)     │  WebSocket (direct)
-         └─────────────────────────┘
+                    +------------------+
+                    |  MongoDB Atlas   |
+                    |  (Free M0 Tier)  |
+                    +--------^---------+
+                             |
++------------------+    +----+--------------------+
+|  Netlify (CDN)   |    |  Railway / Render        |
+|                  |    |                          |
+|  React Frontend  |    |  FastAPI Backend         |
+|  Static Files    |    |  + WebSocket Server      |
+|  $0/month        |    |  + Parser v7.0           |
++--------+---------+    +----------^---------------+
+         |                         |
+         |  REST API (proxied)     |  WebSocket (direct, debounced)
+         +-------------------------+
 ```
 
 ---
@@ -213,9 +216,11 @@ CORS_ORIGINS=https://your-app-name.netlify.app
 | MongoDB connection refused | Whitelist `0.0.0.0/0` in Atlas Network Access |
 | Build fails on Netlify | Ensure `base = "frontend"` in `netlify.toml` |
 | Render backend sleeping | Use Railway for always-on, or accept 30s cold start |
-| WebSocket not connecting | Ensure backend host supports WebSockets. Check browser console for WS errors. |
+| WebSocket not connecting | Ensure backend host supports WebSockets. Check browser console for WS errors |
 | "Live" status not showing | Verify `REACT_APP_BACKEND_URL` is correct and backend is running |
 | Online count stuck at 1 | WebSocket may be blocked by firewall. Check `wss://` connectivity |
+| Text disappears when 2 users type | Should not happen with v7.0 (600ms debounce + field locking). If it does, check frontend is using latest `useCollaborativeCanvas.js` |
+| Parser misdetects component type | Submit corrections via `/api/parser/feedback` — the self-learning system will improve |
 
 ---
 

@@ -10,13 +10,13 @@ Built by AtliQ Technologies, this platform enables consulting firms to generate 
 
 | Feature | Description |
 |---------|-------------|
-| **Text-to-Canvas** | Paste raw text with phases and questions, get a fully interactive form with smart UI components |
-| **Self-Learning Parser** | The parser improves over time by learning from every canvas created, refining component type selection |
-| **10+ Auto-Detected Input Types** | Sliders, date ranges, tag inputs, dropdowns, Likert scales, radio cards — all detected from text keywords |
+| **Multi-Format Parser (v7.0)** | Handles 10+ text formats — from structured phases to messy Zoom transcripts — with block-based preprocessing |
+| **Self-Learning** | The parser improves over time by learning from every canvas created, refining component type selection |
+| **8 Auto-Detected Input Types** | Sliders, date ranges, tag inputs, dropdowns, Likert scales, radio cards, multi-select, textarea — all inferred from text |
 | **Real-Time Collaborative Editing** | Google Docs-style live sync — changes by User A appear instantly for User B via WebSockets |
+| **Debounced Field Sync** | 600ms debounce prevents partial-text broadcasts; field-level locking stops remote overwrites while you type |
 | **Live Presence** | See how many users are viewing a canvas in real-time, with typing indicators |
 | **Shareable Links** | One-click shareable URLs for each canvas |
-| **Strategic Snapshot** | Auto-generated summary of all responses, updated live |
 
 ---
 
@@ -26,9 +26,9 @@ Built by AtliQ Technologies, this platform enables consulting firms to generate 
 |-------|-----------|---------|
 | **Frontend** | React 19 + Tailwind CSS + Shadcn/UI | Responsive dark-themed UI |
 | **Backend** | FastAPI (Python) | REST API + WebSocket server |
-| **Database** | MongoDB (motor async driver) | Canvas configs, responses, learning data |
-| **Real-Time** | WebSockets (native FastAPI) | Field-level live sync, presence, typing |
-| **Parser** | Rule-based Python (self-learning) | Text analysis, component inference |
+| **Database** | MongoDB (pymongo) | Canvas configs, responses, learning data |
+| **Real-Time** | WebSockets (native FastAPI) | Debounced field-level sync, presence, typing |
+| **Parser** | Rule-based Python v7.0 (block architecture) | Multi-format text analysis, component inference |
 
 ---
 
@@ -67,40 +67,79 @@ Open `http://localhost:3000` — you're live.
 
 ---
 
+## Supported Input Formats
+
+The v7.0 parser handles all of the following with high accuracy:
+
+| # | Format | Example Pattern | Difficulty |
+|---|--------|----------------|------------|
+| 1 | **Gold Standard** | `Phase N: Title` + `Options (radio-card):` + bullet items | Easy |
+| 2 | **Structured** | `Phase: Title` + `Type: radio-card` + `Options: A, B, C` | Easy |
+| 3 | **Shorthand** | `Traffic Surge: Radio-card [Auto, Static, Serverless]` | Medium |
+| 4 | **Hybrid/Bullets** | `Pick one: (Auto-scaling, Static, Serverless)` | Medium |
+| 5 | **Agile Sprint** | `Scaling: Are we looking at X or Y? (radio-card)` | Medium |
+| 6 | **OBJ Manifest** | `OBJ_1: {Q: "Label", TYPE: "slider", MIN: 0, MAX: 100}` | Easy |
+| 7 | **Brainstorm** | `LOAD: [__] (Options: Auto/Static/Serverless)` | Medium |
+| 8 | **Executive Summary** | Sections with `The Ask:` and inline component hints | Medium |
+| 9 | **Formal Email** | Clean prose: "rate your maturity from 1 to 5" | Hard |
+| 10 | **Zoom Transcript** | Messy conversational text with fillers and run-on sentences | Hardest |
+
+---
+
 ## How It Works
 
 ### 1. Paste Raw Text (Builder Page)
+
+Paste any format — structured or conversational. Example (Gold Standard):
 ```
-Phase 1: Strategic Discovery
-We need to understand your business landscape.
+Phase 1: Infrastructure
 
-1. Vision & Mission: What are your company's core strategic goals?
-   Are you focused on expanding markets, deepening existing ones?
-   Options: A) Market Expansion B) Market Deepening C) Diversification D) Consolidation
-   Reasoning: Understanding direction helps us align AI strategy.
+1. Peak Load Management: How do you handle extreme traffic spikes?
 
-2. Budget Allocation: What percentage of revenue goes to tech?
-   Slide from 0% to 30%.
+Options (radio-card):
+* Horizontal Auto-scaling
+* Static Clusters
+* Serverless
+* Manual Intervention
+
+Reasoning: Determines infrastructure elasticity.
 ```
 
-### 2. Parser Auto-Detects UI Components
-The self-learning parser analyzes each question's text and automatically selects the best input type:
+Or shorthand:
+```
+Traffic Surge: Radio-card [Auto, Static, Serverless, Manual]
+Data Focus: Multi-select [Streaming, ML, Warehouse]
+Delivery Tags: Tagify (Suggestions: Route-opt, Weather, Safety)
+Security Rating: Likert 1-5 (Encryption maturity)
+```
 
-| Detected Keyword/Pattern | Component Type | Example |
-|--------------------------|---------------|---------|
-| Options: A) B) C) D) | `radio-card` | Single-choice cards |
-| "select all", "multiple" | `multi-select` | Chip-based multi-select |
-| "slide", "percentage", "%" | `slider` | Range slider with labels |
-| "tags", "list of", "specify" | `tagify` | Tag input with suggestions |
-| "date", "timeline", "when" | `date-range` | Start/end date picker |
-| "choose", "pick one" | `dropdown` | Select dropdown |
-| "rate", "scale", "1 to 5" | `likert` | Likert scale buttons |
-| Everything else | `textarea` | Free-text area |
+### 2. Parser v7.0 Auto-Detects UI Components
+
+The block-based parser preprocesses text (merging Options headers with their bullet items across blank lines), classifies blocks, and infers component types from explicit annotations and natural language cues:
+
+| Detection Method | Component Type | Trigger Examples |
+|-----------------|---------------|-----------------|
+| Explicit annotation | `radio-card` | `Options (radio-card):`, `Type: radio-card` |
+| Explicit annotation | `multi-select` | `Options (multi-select):`, `Component: multi-select` |
+| Explicit annotation | `tagify` | `Options (tagify):`, `[Suggestions: ...]` |
+| Explicit annotation | `slider` | `Options (slider):`, `[0: Label] -- [100: Label]` |
+| Explicit annotation | `likert` | `Options (likert):`, `1 (Low) -- 5 (High)` |
+| Explicit annotation | `date-range` | `Options (date-range):`, `[Start Date] to [End Date]` |
+| Explicit annotation | `dropdown` | `Options (dropdown):` |
+| NL cue | `radio-card` | "pick one", "choose one", "select one" |
+| NL cue | `multi-select` | "select all", "all that apply", "check all" |
+| NL cue | `tagify` | "list some tags", "throw some tags", "drop some tags" |
+| NL cue | `slider` | "on a scale of 0", "how deep", "to what extent" |
+| NL cue | `likert` | "rate your", "from 1 to 5", "maturity" |
+| NL cue | `date-range` | "date range", "start date", "when do you expect" |
+| NL cue | `dropdown` | "choose from", "select from", "engagement model" |
+| Fallback | `textarea` | Everything else |
 
 ### 3. Canvas Renders with Live Collaboration
 - Each question gets the correct input component
 - Multiple users can edit simultaneously via WebSocket
-- Changes sync in real-time across all connected browsers
+- Field updates are **debounced (600ms)** — no partial-text broadcasts
+- **Field-level locking** — if you're typing, remote updates for that field are ignored
 - Typing indicators show when someone is editing a field
 - Auto-save persists every change to MongoDB
 
@@ -116,36 +155,35 @@ Every canvas created stores its raw text + generated config in MongoDB's `learni
 ├── backend/
 │   ├── server.py              # FastAPI app: REST + WebSocket endpoints
 │   ├── ws_manager.py          # WebSocket connection manager (rooms, presence)
-│   ├── parser.py              # Self-learning text parser engine
+│   ├── parser.py              # Multi-format parser v7.0 (block architecture)
 │   ├── generate_canvas.py     # CLI canvas generator tool
 │   └── requirements.txt
 │
 ├── frontend/
 │   ├── src/
 │   │   ├── App.js             # Router: Dashboard, Builder, Canvas Engine
-│   │   ├── App.css
 │   │   ├── pages/
 │   │   │   ├── Dashboard.jsx      # Canvas management dashboard
 │   │   │   ├── CanvasBuilder.jsx  # Text-to-canvas builder
-│   │   │   └── CanvasEngine.jsx   # Real-time collaborative canvas
+│   │   │   ├── CanvasEngine.jsx   # Real-time collaborative canvas
+│   │   │   └── ResponsesView.jsx  # Responses viewer
 │   │   ├── hooks/
 │   │   │   ├── useCanvasState.js          # HTTP-based state (legacy)
-│   │   │   └── useCollaborativeCanvas.js  # WebSocket-based live state
+│   │   │   └── useCollaborativeCanvas.js  # WebSocket state + debounce + field locking
 │   │   ├── components/
-│   │   │   ├── AppHeader.jsx      # Centered logo header
+│   │   │   ├── Header.jsx         # Centered logo header
 │   │   │   ├── CanvasFooter.jsx   # Branded footer
 │   │   │   ├── ErrorBoundary.jsx  # React error boundary
 │   │   │   └── canvas/
-│   │   │       ├── DynamicInput.jsx    # Component dispatcher (10+ types)
-│   │   │       ├── QuestionCard.jsx    # Question wrapper
+│   │   │       ├── DynamicInput.jsx    # Component dispatcher (8 types)
+│   │   │       ├── QuestionCard.jsx    # Question wrapper + typing indicator
 │   │   │       ├── SectionHeader.jsx   # Phase header
 │   │   │       └── ProgressBar.jsx     # Progress tracking
 │   │   └── components/ui/        # Shadcn/UI component library
 │   └── package.json
 │
 ├── ARCHITECTURE.md       # System architecture deep-dive
-├── DEPLOYMENT_GUIDE.md   # Netlify + Railway/Render deployment guide
-├── USER_GUIDE.md         # End-user documentation
+├── DEPLOYMENT_GUIDE.md   # Deployment guide
 └── README.md             # This file
 ```
 
@@ -161,7 +199,7 @@ Every canvas created stores its raw text + generated config in MongoDB's `learni
 | `POST` | `/api/canvases` | Create a new canvas |
 | `GET` | `/api/canvases/:id` | Get canvas by ID |
 | `DELETE` | `/api/canvases/:id` | Delete canvas + responses |
-| `POST` | `/api/parse` | Parse raw text into JSON config |
+| `POST` | `/api/parse` | Parse raw text into JSON config (v7.0 parser) |
 | `POST` | `/api/canvas/deploy` | Deploy parsed config as canvas |
 | `POST` | `/api/canvas/save` | Save canvas answers (HTTP fallback) |
 | `GET` | `/api/canvas/:id` | Get saved answers |
@@ -176,13 +214,13 @@ Every canvas created stores its raw text + generated config in MongoDB's `learni
 
 #### WebSocket Messages
 
-**Client → Server:**
+**Client to Server:**
 ```json
 {"type": "field_update", "field_id": "q1", "value": "My answer", "client_name": "Team A"}
 {"type": "typing", "field_id": "q1"}
 ```
 
-**Server → Client:**
+**Server to Client:**
 ```json
 {"type": "connected", "user_id": "user-a1b2c3d4"}
 {"type": "presence", "online_count": 3, "users": ["user-a1b2", "user-c3d4", "user-e5f6"]}
@@ -232,6 +270,47 @@ Every canvas created stores its raw text + generated config in MongoDB's `learni
 
 ---
 
+## Collaborative Editing — How It Works
+
+```
+  User A (Browser)                     Server (FastAPI)                    User B (Browser)
+       │                                     │                                  │
+       │── WebSocket Connect ──────────────>│<── WebSocket Connect ────────────│
+       │<── {type: "connected"} ────────────│──> {type: "connected"} ────────>│
+       │<── {type: "presence", count: 2} ───│──> {type: "presence", count: 2} >│
+       │                                     │                                  │
+       │   User A types in Q1...             │                                  │
+       │   (local state updates instantly)   │                                  │
+       │                                     │                                  │
+       │   ...600ms debounce passes...       │                                  │
+       │                                     │                                  │
+       │── {type: "field_update",            │                                  │
+       │    field_id: "q1",                  │                                  │
+       │    value: "Full answer"} ─────────>│                                  │
+       │                                     │── Save to MongoDB               │
+       │                                     │──> {type: "field_update",       │
+       │                                     │     field_id: "q1",             │
+       │                                     │     value: "Full answer"} ─────>│
+       │                                     │                                  │
+       │                                     │   User B sees complete text     │
+       │                                     │   (not partial keystrokes)      │
+```
+
+**Key Design Decisions:**
+
+| Decision | Choice | Why |
+|----------|--------|-----|
+| Sync granularity | Field-level | Minimizes data transfer, avoids full-form overwrites |
+| Broadcast debounce | 600ms per field | Prevents partial-text artifacts when multiple users type simultaneously |
+| Field locking | Local lock while typing (3s auto-release) | Ignores remote updates for a field the user is actively editing |
+| Persistence | Server-side on every broadcast | No data loss on disconnects |
+| Conflict resolution | Last-write-wins per field | Simple, works for typical use. Fields are independent. |
+| Reconnection | Auto-reconnect after 2s | Handles network blips gracefully |
+| Fallback | HTTP auto-save if WS is down | Works even when WebSocket fails |
+| User identity | Server-assigned random ID | No auth required, anonymous collaboration |
+
+---
+
 ## Pre-Loaded Training Canvases
 
 | # | Client Canvas | Questions | Component Types Used |
@@ -243,36 +322,6 @@ Every canvas created stores its raw text + generated config in MongoDB's `learni
 | 5 | ChessGuru x AtliQ | 10 across 5 phases | slider-ELO, slider-min, slider-sensitivity, tagify, date-range |
 
 These serve as training data for the self-learning parser.
-
----
-
-## Collaborative Editing — How It Works
-
-```
-  User A (Browser)                     Server (FastAPI)                    User B (Browser)
-       │                                     │                                  │
-       │── WebSocket Connect ──────────────▶│◀── WebSocket Connect ────────────│
-       │◀── {type: "connected"} ───────────│──▶ {type: "connected"} ─────────▶│
-       │◀── {type: "presence", count: 2} ──│──▶ {type: "presence", count: 2} ▶│
-       │                                     │                                  │
-       │── {type: "field_update",            │                                  │
-       │    field_id: "q1",                  │                                  │
-       │    value: "My answer"} ───────────▶│                                  │
-       │                                     │── Save to MongoDB ──────────────▶│ (DB)
-       │                                     │──▶ {type: "field_update",         │
-       │                                     │     field_id: "q1",              │
-       │                                     │     value: "My answer"} ────────▶│
-       │                                     │                                  │
-       │                                     │          User B sees "My answer" │
-       │                                     │          instantly — no refresh!  │
-```
-
-**Key Design Decisions:**
-- **Field-level granularity**: Only the changed field syncs, not the entire form
-- **Optimistic updates**: Local state updates immediately, broadcast happens async
-- **Auto-reconnect**: WebSocket reconnects after 2s on disconnect
-- **HTTP fallback**: If WebSocket fails, falls back to HTTP auto-save (800ms debounce)
-- **Server-side persistence**: Every WebSocket field update is persisted to MongoDB immediately
 
 ---
 
