@@ -1,0 +1,135 @@
+# CLAUDE.md — Strategy Canvas Generator
+
+## Project Purpose
+
+A self-learning SaaS platform (by AtliQ Technologies) that converts raw text questionnaires into interactive, real-time collaborative strategy canvases. Users paste unstructured text (emails, Zoom transcripts, shorthand notes, structured formats, etc.) and the parser (v7.0) auto-detects the format, extracts questions, infers UI component types, and generates a live canvas with WebSocket-based real-time collaboration.
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Frontend | React 19, JavaScript/JSX (no TypeScript), Craco/Webpack (CRA-based) |
+| UI | Tailwind CSS 3.4, Shadcn/UI (New York style), Radix UI primitives, Lucide icons |
+| Backend | FastAPI (Python 3.10+), Uvicorn |
+| Database | MongoDB (pymongo + motor for async) |
+| Real-time | WebSockets (native FastAPI), 600ms debounce, field-level locking |
+| Package manager | Yarn (frontend), pip (backend) |
+
+## Project Structure
+
+```
+backend/
+  server.py            # FastAPI app — REST + WebSocket endpoints
+  parser.py            # StrategyCanvasParser v7.0 (block-based, 10+ formats)
+  ws_manager.py        # WebSocket connection/room manager
+  requirements.txt     # Python dependencies
+  tests/               # pytest tests (parser, API, WebSocket)
+
+frontend/
+  src/
+    App.js             # Router: /, /builder, /canvas, /canvas/:canvasId
+    pages/
+      Dashboard.jsx    # Canvas list & management
+      CanvasBuilder.jsx # Text-to-canvas builder
+      CanvasEngine.jsx # Real-time collaborative canvas renderer
+      ResponsesView.jsx
+    hooks/
+      useCollaborativeCanvas.js  # WebSocket hook (debounce, locking, reconnect)
+      useCanvasState.js          # HTTP-based state (legacy)
+    components/
+      canvas/          # DynamicInput, QuestionCard, SectionHeader, ProgressBar
+      ui/              # Shadcn/UI components (40+ files)
+  package.json
+  tailwind.config.js
+  craco.config.js      # Webpack aliases (@/ -> src/), dev server, plugins
+  components.json      # Shadcn/UI config
+
+memory/PRD.md          # Product requirements doc
+ARCHITECTURE.md        # Detailed system design (22KB)
+DEPLOYMENT_GUIDE.md    # Railway, Render, Fly.io, Netlify setup
+```
+
+## Coding Standards
+
+### Frontend (JavaScript/JSX)
+- ESLint with react-hooks plugin (configured in craco.config.js)
+  - `react-hooks/rules-of-hooks`: error
+  - `react-hooks/exhaustive-deps`: warn
+- Path aliases: `@/*` maps to `src/*` (jsconfig.json + craco)
+- Shadcn/UI components in `frontend/src/components/ui/`
+- Tailwind for all styling; dark mode via `class` strategy with CSS variables
+
+### Backend (Python)
+- **black** for formatting
+- **flake8** for linting
+- **isort** for import sorting
+- **mypy** for type checking
+- All listed in requirements.txt but no dedicated config files (use defaults)
+
+## Common Commands
+
+### Frontend
+```bash
+cd frontend
+yarn install          # Install dependencies
+yarn start            # Dev server (port 3000, proxied to backend 8001)
+yarn build            # Production build
+yarn test             # Run Jest tests
+```
+
+### Backend
+```bash
+cd backend
+pip install -r requirements.txt   # Install dependencies
+uvicorn server:app --reload --port 8001  # Dev server
+pytest tests/                     # Run all tests
+pytest tests/test_parser_v7.py    # Parser tests only
+```
+
+### Python Linting/Formatting
+```bash
+cd backend
+black .               # Format code
+flake8 .              # Lint
+isort .               # Sort imports
+mypy .                # Type check
+```
+
+## Environment Variables
+
+### Backend (.env)
+- `MONGO_URL` — MongoDB connection string
+- `DB_NAME` — Database name
+- `CORS_ORIGINS` — Allowed origins for CORS
+
+### Frontend (.env)
+- `REACT_APP_BACKEND_URL` — Backend API URL
+
+## Git Workflow
+
+- **Main branch**: `main`
+- **Commit convention**: Auto-generated commits (no strict conventional-commits pattern observed)
+- **No CI/CD pipelines** — deployment is manual (see DEPLOYMENT_GUIDE.md)
+
+## Verification
+
+Run before committing:
+
+```bash
+# Backend
+cd backend && pytest tests/ && black --check . && flake8 .
+
+# Frontend
+cd frontend && yarn test --watchAll=false
+```
+
+## Key Architecture Notes
+
+- **Parser v7.0** supports 8 UI component types: textarea, radio-card, multi-select, slider, tagify, date-range, dropdown, likert
+- **Self-learning**: Parser stores corrections in MongoDB and applies learned rules on subsequent parses
+- **WebSocket sync**: Field-level (not form-level), with 600ms debounce and 3s auto-release locking
+- **No TypeScript** — pure JS/JSX with JSConfig path aliases
+
+## Known Pitfalls
+
+<!-- Fill in as issues are discovered over time -->
