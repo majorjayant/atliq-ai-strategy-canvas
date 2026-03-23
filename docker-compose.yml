@@ -1,17 +1,23 @@
-version: '3.8'
-
 services:
-  # React frontend served by nginx
+  # React frontend served by nginx (Traefik routes external traffic here)
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    ports:
-      - "80:80"
+      args:
+        REACT_APP_BACKEND_URL: ""
+    expose:
+      - "80"
     depends_on:
-      - backend
-    environment:
-      - REACT_APP_BACKEND_URL=http://backend:8001
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:80/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
     networks:
       - coolify
 
@@ -20,33 +26,56 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    ports:
-      - "8001:8001"
+    expose:
+      - "8001"
     depends_on:
-      - mongodb
-    env_file:
-      - ./backend/.env
+      mongodb:
+        condition: service_healthy
     environment:
-      - MONGO_URL=mongodb://mongodb:27017/strategy_canvas
-      - CORS_ORIGINS=http://localhost,http://frontend
+      - MONGO_URL=mongodb://canvas_user:${MONGO_PASSWORD}@mongodb:27017/strategy_canvas?authSource=admin
+      - DB_NAME=strategy_canvas
+      - JWT_SECRET=${JWT_SECRET}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost}
+      - SUPERADMIN_EMAIL=${SUPERADMIN_EMAIL:-admin@atliq.com}
+      - SUPERADMIN_PASSWORD=${SUPERADMIN_PASSWORD}
+      - SUPERADMIN_NAME=${SUPERADMIN_NAME:-Super Admin}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - AI_ENABLED=${AI_ENABLED:-false}
+      - AI_MODEL=${AI_MODEL:-claude-sonnet-4-6-20250514}
+      - AI_MAX_TOKENS=${AI_MAX_TOKENS:-4096}
+      - AI_TEMPERATURE=${AI_TEMPERATURE:-0.3}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/api/')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
     networks:
       - coolify
 
-  # MongoDB
+  # MongoDB with authentication
   mongodb:
     image: mongo:7
-    ports:
-      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: canvas_user
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+      MONGO_INITDB_DATABASE: strategy_canvas
     volumes:
       - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')", "-u", "canvas_user", "-p", "${MONGO_PASSWORD}", "--authenticationDatabase", "admin"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
     networks:
       - coolify
 
 networks:
   coolify:
-    # Set external: true only when deploying via Coolify.
-    # For standalone Docker Compose, use default bridge driver:
-    driver: bridge
+    external: true
 
 volumes:
   mongo-data:
