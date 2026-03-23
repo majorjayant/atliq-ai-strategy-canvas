@@ -1,0 +1,136 @@
+{
+  "id": "porters-five-forces",
+  "name": "Porter's Five Forces",
+  "description": "Analyze the competitive forces shaping your industry to develop a winning competitive strategy.",
+  "category": "Strategy",
+  "icon": "Shield",
+  "clientName": "Porter's Five Forces Canvas",
+  "sections": [
+    {
+      "id": "s1",
+      "phase": 1,
+      "title": "Competitive Rivalry",
+      "description": "Assess the intensity of competition in your industry.",
+      "color": "purple",
+      "questions": [
+        {
+          "id": "q1",
+          "label": "Number of Competitors",
+          "description": "How many direct competitors do you face?",
+          "componentType": "radio-card",
+          "icon": "Users",
+          "options": ["Monopoly/Duopoly (1-2)", "Oligopoly (3-5)", "Moderate (6-15)", "Fragmented (15+)"],
+          "reasoning": "Market concentration directly affects pricing power and strategy."
+        },
+        {
+          "id": "q2",
+          "label": "Industry Growth Rate",
+          "description": "How fast is your industry growing?",
+          "componentType": "slider",
+          "icon": "TrendingUp",
+          "sliderConfig": {"min": -10, "max": 50, "step": 5, "unit": "%", "labels": {"-10": "Declining", "0": "Flat", "25": "Growing", "50": "Booming"}},
+          "reasoning": "Slow growth intensifies rivalry as firms fight for market share."
+        },
+        {
+          "id": "q3",
+          "label": "Competitive Intensity",
+          "description": "Rate the overall competitive intensity in your market.",
+          "componentType": "likert",
+          "icon": "Flame",
+          "sliderConfig": {"min": 1, "max": 5, "labels": {"1": "Low", "3": "Moderate", "5": "Fierce"}},
+          "reasoning": "High rivalry reduces profitability across the industry."
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "phase": 2,
+      "title": "Threat of New Entrants",
+      "description": "Evaluate how easily new competitors can enter your market.",
+      "color": "amber",
+      "questions": [
+        {
+          "id": "q4",
+          "label": "Barriers to Entry",
+          "description": "What barriers protect your market from new entrants?",
+          "componentType": "multi-select",
+          "icon": "Lock",
+          "options": ["High capital requirements", "Strong brand loyalty", "Regulatory barriers", "Proprietary technology", "Network effects", "Economies of scale", "Switching costs"],
+          "reasoning": "Stronger barriers mean lower threat from new entrants."
+        },
+        {
+          "id": "q5",
+          "label": "Entry Threat Level",
+          "description": "How likely are new entrants to disrupt your market in the next 2 years?",
+          "componentType": "likert",
+          "icon": "AlertTriangle",
+          "sliderConfig": {"min": 1, "max": 5, "labels": {"1": "Very Unlikely", "3": "Possible", "5": "Highly Likely"}},
+          "reasoning": "Quantifying the threat helps prioritize defensive strategies."
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "phase": 3,
+      "title": "Bargaining Power",
+      "description": "Analyze the power dynamics with suppliers and buyers.",
+      "color": "blue",
+      "questions": [
+        {
+          "id": "q6",
+          "label": "Supplier Power",
+          "description": "How much leverage do your suppliers have?",
+          "componentType": "likert",
+          "icon": "Package",
+          "sliderConfig": {"min": 1, "max": 5, "labels": {"1": "Weak", "3": "Balanced", "5": "Dominant"}},
+          "reasoning": "Powerful suppliers can squeeze margins through price increases."
+        },
+        {
+          "id": "q7",
+          "label": "Buyer Power",
+          "description": "How much leverage do your customers have?",
+          "componentType": "likert",
+          "icon": "ShoppingCart",
+          "sliderConfig": {"min": 1, "max": 5, "labels": {"1": "Weak", "3": "Balanced", "5": "Dominant"}},
+          "reasoning": "Powerful buyers can demand lower prices and higher quality."
+        },
+        {
+          "id": "q8",
+          "label": "Switching Cost Assessment",
+          "description": "How easy is it for customers to switch to a competitor?",
+          "componentType": "radio-card",
+          "icon": "ArrowRightLeft",
+          "options": ["Very easy (commodity)", "Moderate effort", "Significant cost/effort", "Extremely difficult (locked in)"],
+          "reasoning": "Low switching costs increase buyer power and competitive pressure."
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "phase": 4,
+      "title": "Substitutes & Strategy",
+      "description": "Assess substitute threats and define your competitive response.",
+      "color": "green",
+      "questions": [
+        {
+          "id": "q9",
+          "label": "Substitute Threats",
+          "description": "What alternatives could customers use instead of your product?",
+          "componentType": "tagify",
+          "icon": "Repeat",
+          "options": ["DIY solutions", "Open-source alternatives", "Adjacent products", "Manual processes", "Emerging technologies"],
+          "reasoning": "Substitutes cap your pricing and limit demand."
+        },
+        {
+          "id": "q10",
+          "label": "Strategic Response",
+          "description": "Based on this analysis, what is your primary competitive strategy?",
+          "componentType": "radio-card",
+          "icon": "Compass",
+          "options": ["Cost leadership — win on price", "Differentiation — win on uniqueness", "Focus — win in a niche", "Blue ocean — create new market space"],
+          "reasoning": "Porter's generic strategies provide the foundation for competitive positioning."
+        }
+      ]
+    }
+  ]
+}

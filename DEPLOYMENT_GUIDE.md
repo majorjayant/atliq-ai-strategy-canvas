@@ -65,7 +65,9 @@ Your hosting must support **WebSocket connections** (not just HTTP). The collabo
    MONGO_URL=mongodb+srv://user:pass@cluster0.mongodb.net/strategy_canvas?retryWrites=true&w=majority
    DB_NAME=strategy_canvas
    CORS_ORIGINS=https://your-app-name.netlify.app
+   JWT_SECRET=generate-a-strong-random-string-here
    ```
+   > **Important**: Generate a strong random JWT_SECRET for production (e.g., `openssl rand -hex 32`). This is used for user authentication tokens.
 6. Railway auto-deploys. Note your backend URL:
    `https://your-app-production.up.railway.app`
 
@@ -221,6 +223,11 @@ CORS_ORIGINS=https://your-app-name.netlify.app
 | Online count stuck at 1 | WebSocket may be blocked by firewall. Check `wss://` connectivity |
 | Text disappears when 2 users type | Should not happen with v7.0 (600ms debounce + field locking). If it does, check frontend is using latest `useCollaborativeCanvas.js` |
 | Parser misdetects component type | Submit corrections via `/api/parser/feedback` — the self-learning system will improve |
+| JWT authentication not working | Ensure `JWT_SECRET` env var is set in backend. Check browser console for 401 errors |
+| PDF export fails | Ensure `reportlab` is installed: `pip install reportlab` |
+| PPTX export fails | Ensure `python-pptx` is installed: `pip install python-pptx` |
+| Templates not loading | Check that `backend/templates/` directory contains JSON files and backend has read access |
+| Login/Register 409 error | Email already registered — use a different email or login instead |
 
 ---
 
@@ -231,7 +238,11 @@ CORS_ORIGINS=https://your-app-name.netlify.app
 MONGO_URL=mongodb+srv://user:pass@cluster.mongodb.net/strategy_canvas
 DB_NAME=strategy_canvas
 CORS_ORIGINS=https://your-app.netlify.app
+JWT_SECRET=your-strong-random-secret-key
 ```
+
+> **New in v8.0**: `JWT_SECRET` is required for user authentication. Generate with `openssl rand -hex 32`.
+> Export features require `reportlab` and `python-pptx` (included in requirements.txt).
 
 ### Frontend (Netlify)
 ```

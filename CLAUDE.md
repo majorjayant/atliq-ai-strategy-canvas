@@ -19,33 +19,43 @@ A self-learning SaaS platform (by AtliQ Technologies) that converts raw text que
 
 ```
 backend/
-  server.py            # FastAPI app — REST + WebSocket endpoints
+  server.py            # FastAPI app — REST + WebSocket + Auth + Templates + Export
+  models.py            # Pydantic models (Canvas, User, Template, etc.)
+  auth.py              # JWT authentication utilities
+  export.py            # PDF and PPTX report generation
   parser.py            # StrategyCanvasParser v7.0 (block-based, 10+ formats)
-  ws_manager.py        # WebSocket connection/room manager
+  ws_manager.py        # WebSocket connection/room manager with heartbeat
+  templates/           # Pre-built canvas template JSON files
   requirements.txt     # Python dependencies
+  .env.example         # Environment variable template
   tests/               # pytest tests (parser, API, WebSocket)
 
 frontend/
   src/
-    App.js             # Router: /, /builder, /canvas, /canvas/:canvasId
+    App.js             # Router + AuthProvider
+    contexts/
+      AuthContext.js   # JWT auth state management
     pages/
-      Dashboard.jsx    # Canvas list & management
+      Dashboard.jsx    # Canvas list, stats, templates CTA, auth UI
       CanvasBuilder.jsx # Text-to-canvas builder
-      CanvasEngine.jsx # Real-time collaborative canvas renderer
+      CanvasEngine.jsx # Real-time canvas renderer + export buttons
+      TemplateLibrary.jsx # Browse and use templates
+      Login.jsx        # User login
+      Register.jsx     # User registration
       ResponsesView.jsx
     hooks/
-      useCollaborativeCanvas.js  # WebSocket hook (debounce, locking, reconnect)
-      useCanvasState.js          # HTTP-based state (legacy)
+      useCollaborativeCanvas.js  # WebSocket hook (debounce, locking, reconnect, JWT)
     components/
-      canvas/          # DynamicInput, QuestionCard, SectionHeader, ProgressBar
+      canvas/          # DynamicInput, QuestionCard (React.memo), SectionHeader, ProgressBar
       ui/              # Shadcn/UI components (40+ files)
+  .env.example
   package.json
   tailwind.config.js
   craco.config.js      # Webpack aliases (@/ -> src/), dev server, plugins
   components.json      # Shadcn/UI config
 
 memory/PRD.md          # Product requirements doc
-ARCHITECTURE.md        # Detailed system design (22KB)
+ARCHITECTURE.md        # Detailed system design
 DEPLOYMENT_GUIDE.md    # Railway, Render, Fly.io, Netlify setup
 ```
 
@@ -98,9 +108,10 @@ mypy .                # Type check
 ## Environment Variables
 
 ### Backend (.env)
-- `MONGO_URL` — MongoDB connection string
-- `DB_NAME` — Database name
-- `CORS_ORIGINS` — Allowed origins for CORS
+- `MONGO_URL` — MongoDB connection string (required)
+- `DB_NAME` — Database name (required)
+- `CORS_ORIGINS` — Allowed origins for CORS (required for production)
+- `JWT_SECRET` — Secret key for JWT authentication (change in production!)
 
 ### Frontend (.env)
 - `REACT_APP_BACKEND_URL` — Backend API URL
@@ -128,8 +139,15 @@ cd frontend && yarn test --watchAll=false
 - **Parser v7.0** supports 8 UI component types: textarea, radio-card, multi-select, slider, tagify, date-range, dropdown, likert
 - **Self-learning**: Parser stores corrections in MongoDB and applies learned rules on subsequent parses
 - **WebSocket sync**: Field-level (not form-level), with 600ms debounce and 3s auto-release locking
+- **WebSocket heartbeat**: 30s ping/pong interval detects dead connections
+- **Authentication**: JWT-based (optional), canvas ownership, guest access still works
+- **Templates**: JSON files in backend/templates/, loaded at startup
+- **Export**: ReportLab (PDF) + python-pptx (PPTX), lazy-imported at export time
 - **No TypeScript** — pure JS/JSX with JSConfig path aliases
 
 ## Known Pitfalls
 
-<!-- Fill in as issues are discovered over time -->
+- `emergentintegrations` package was removed from requirements.txt — it was an unused custom package
+- CORS defaults to `http://localhost:3000` if `CORS_ORIGINS` is not set (not `*`)
+- Server exits immediately if `MONGO_URL` or `DB_NAME` env vars are missing
+- QuestionCard uses React.memo — ensure props are stable references to avoid unnecessary re-renders

@@ -1,0 +1,150 @@
+{
+  "id": "swot-analysis",
+  "name": "SWOT Analysis",
+  "description": "Evaluate your organization's Strengths, Weaknesses, Opportunities, and Threats to inform strategic planning.",
+  "category": "Strategy",
+  "icon": "Target",
+  "clientName": "SWOT Analysis Canvas",
+  "sections": [
+    {
+      "id": "s1",
+      "phase": 1,
+      "title": "Strengths",
+      "description": "Internal attributes and resources that support a successful outcome.",
+      "color": "green",
+      "questions": [
+        {
+          "id": "q1",
+          "label": "Core Competencies",
+          "description": "What does your organization do better than anyone else?",
+          "componentType": "textarea",
+          "icon": "Star",
+          "reasoning": "Understanding your unique advantages helps focus strategy on areas of strength."
+        },
+        {
+          "id": "q2",
+          "label": "Key Resources",
+          "description": "What unique resources do you have access to? (Select all that apply)",
+          "componentType": "multi-select",
+          "icon": "Package",
+          "options": ["Strong brand reputation", "Proprietary technology", "Skilled workforce", "Financial reserves", "Strategic partnerships", "Intellectual property"],
+          "reasoning": "Resource mapping reveals the foundation your strategy can build upon."
+        },
+        {
+          "id": "q3",
+          "label": "Competitive Advantage",
+          "description": "What is your primary competitive advantage?",
+          "componentType": "radio-card",
+          "icon": "Trophy",
+          "options": ["Cost leadership", "Product differentiation", "Niche market focus", "Innovation speed", "Customer relationships"],
+          "reasoning": "Your competitive advantage should drive all strategic decisions."
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "phase": 2,
+      "title": "Weaknesses",
+      "description": "Internal factors that may hinder your strategic goals.",
+      "color": "amber",
+      "questions": [
+        {
+          "id": "q4",
+          "label": "Operational Gaps",
+          "description": "What areas of your operations need the most improvement?",
+          "componentType": "tagify",
+          "icon": "AlertTriangle",
+          "options": ["Process efficiency", "Technology stack", "Talent acquisition", "Supply chain", "Customer support"],
+          "reasoning": "Identifying gaps early prevents them from becoming critical vulnerabilities."
+        },
+        {
+          "id": "q5",
+          "label": "Resource Constraints",
+          "description": "How would you rate your current resource availability?",
+          "componentType": "likert",
+          "icon": "Gauge",
+          "sliderConfig": {"min": 1, "max": 5, "labels": {"1": "Severely Limited", "3": "Adequate", "5": "Well Resourced"}},
+          "reasoning": "Resource constraints directly impact what strategies are feasible."
+        },
+        {
+          "id": "q6",
+          "label": "Known Vulnerabilities",
+          "description": "What internal challenges could your competitors exploit?",
+          "componentType": "textarea",
+          "icon": "Shield",
+          "reasoning": "Acknowledging vulnerabilities enables proactive mitigation strategies."
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "phase": 3,
+      "title": "Opportunities",
+      "description": "External factors your organization could capitalize on.",
+      "color": "blue",
+      "questions": [
+        {
+          "id": "q7",
+          "label": "Market Trends",
+          "description": "Which emerging trends could benefit your organization?",
+          "componentType": "multi-select",
+          "icon": "TrendingUp",
+          "options": ["AI/Automation", "Remote work shift", "Sustainability demand", "Digital transformation", "Regulatory changes", "New market segments"],
+          "reasoning": "Aligning with macro trends amplifies strategic impact."
+        },
+        {
+          "id": "q8",
+          "label": "Growth Potential",
+          "description": "What is your estimated market growth opportunity?",
+          "componentType": "slider",
+          "icon": "BarChart",
+          "sliderConfig": {"min": 0, "max": 100, "step": 5, "unit": "%", "labels": {"0": "Flat", "50": "Moderate", "100": "Explosive"}},
+          "reasoning": "Quantifying growth potential helps prioritize investment decisions."
+        },
+        {
+          "id": "q9",
+          "label": "Partnership Opportunities",
+          "description": "Describe potential strategic partnerships or alliances.",
+          "componentType": "textarea",
+          "icon": "Handshake",
+          "reasoning": "Partnerships can accelerate growth and fill capability gaps."
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "phase": 4,
+      "title": "Threats",
+      "description": "External factors that could negatively impact your organization.",
+      "color": "purple",
+      "questions": [
+        {
+          "id": "q10",
+          "label": "Competitive Threats",
+          "description": "What is your biggest competitive threat?",
+          "componentType": "radio-card",
+          "icon": "Swords",
+          "options": ["New market entrants", "Existing competitor expansion", "Disruptive technology", "Price wars", "Talent poaching"],
+          "reasoning": "Understanding competitive threats enables defensive positioning."
+        },
+        {
+          "id": "q11",
+          "label": "Risk Assessment",
+          "description": "Rate the overall threat level to your current business model.",
+          "componentType": "likert",
+          "icon": "AlertOctagon",
+          "sliderConfig": {"min": 1, "max": 5, "labels": {"1": "Minimal", "3": "Moderate", "5": "Critical"}},
+          "reasoning": "Risk assessment calibrates the urgency of your strategic response."
+        },
+        {
+          "id": "q12",
+          "label": "Mitigation Strategy",
+          "description": "What strategies will you use to mitigate the top threats?",
+          "componentType": "textarea",
+          "icon": "ShieldCheck",
+          "reasoning": "Proactive mitigation transforms threats into manageable challenges."
+        }
+      ]
+    }
+  ]
+}

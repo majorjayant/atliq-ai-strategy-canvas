@@ -1,0 +1,117 @@
+{
+  "id": "sprint-retrospective",
+  "name": "Sprint Retrospective",
+  "description": "Reflect on the past sprint to identify what went well, what didn't, and how to improve.",
+  "category": "Agile",
+  "icon": "RefreshCw",
+  "clientName": "Sprint Retrospective Canvas",
+  "sections": [
+    {
+      "id": "s1",
+      "phase": 1,
+      "title": "What Went Well",
+      "description": "Celebrate wins and reinforce positive patterns.",
+      "color": "green",
+      "questions": [
+        {
+          "id": "q1",
+          "label": "Highlights",
+          "description": "What were the top accomplishments this sprint?",
+          "componentType": "textarea",
+          "icon": "Star",
+          "minHeight": 120,
+          "reasoning": "Acknowledging success builds momentum and team morale."
+        },
+        {
+          "id": "q2",
+          "label": "Team Dynamics",
+          "description": "Rate how well the team collaborated this sprint.",
+          "componentType": "likert",
+          "icon": "Users",
+          "sliderConfig": {"min": 1, "max": 5, "labels": {"1": "Struggled", "3": "Okay", "5": "Exceptional"}},
+          "reasoning": "Team health is the strongest predictor of sustained velocity."
+        },
+        {
+          "id": "q3",
+          "label": "Practices to Keep",
+          "description": "Which practices should we continue doing?",
+          "componentType": "tagify",
+          "icon": "ThumbsUp",
+          "options": ["Daily standups", "Pair programming", "Code reviews", "Sprint demos", "Backlog grooming", "Async updates"],
+          "reasoning": "Reinforcing effective practices prevents regression."
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "phase": 2,
+      "title": "What Didn't Go Well",
+      "description": "Honestly assess challenges and friction points.",
+      "color": "amber",
+      "questions": [
+        {
+          "id": "q4",
+          "label": "Challenges Faced",
+          "description": "What were the biggest obstacles or frustrations?",
+          "componentType": "textarea",
+          "icon": "AlertTriangle",
+          "minHeight": 120,
+          "reasoning": "Surfacing problems is the first step to solving them."
+        },
+        {
+          "id": "q5",
+          "label": "Velocity Impact",
+          "description": "What percentage of planned work was completed?",
+          "componentType": "slider",
+          "icon": "BarChart",
+          "sliderConfig": {"min": 0, "max": 100, "step": 5, "unit": "%", "labels": {"0": "None", "50": "Half", "100": "All"}},
+          "reasoning": "Velocity tracking reveals planning accuracy over time."
+        },
+        {
+          "id": "q6",
+          "label": "Root Causes",
+          "description": "What were the primary root causes of challenges?",
+          "componentType": "multi-select",
+          "icon": "Search",
+          "options": ["Unclear requirements", "Technical debt", "Scope creep", "External dependencies", "Resource shortage", "Communication gaps", "Tooling issues"],
+          "reasoning": "Addressing root causes prevents recurring problems."
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "phase": 3,
+      "title": "Action Items",
+      "description": "Commit to specific improvements for the next sprint.",
+      "color": "blue",
+      "questions": [
+        {
+          "id": "q7",
+          "label": "Top Improvement",
+          "description": "What is the single most impactful change we can make next sprint?",
+          "componentType": "textarea",
+          "icon": "Zap",
+          "reasoning": "Focus on one change at a time for maximum follow-through."
+        },
+        {
+          "id": "q8",
+          "label": "Process Changes",
+          "description": "What process changes should we experiment with?",
+          "componentType": "tagify",
+          "icon": "Settings",
+          "options": ["Shorter standups", "Better estimation", "More async", "Automated testing", "Design reviews", "Spike tickets"],
+          "reasoning": "Treating changes as experiments reduces resistance and enables learning."
+        },
+        {
+          "id": "q9",
+          "label": "Next Sprint Confidence",
+          "description": "How confident is the team about the next sprint?",
+          "componentType": "likert",
+          "icon": "Gauge",
+          "sliderConfig": {"min": 1, "max": 5, "labels": {"1": "Concerned", "3": "Cautious", "5": "Confident"}},
+          "reasoning": "Team confidence is a leading indicator of sprint success."
+        }
+      ]
+    }
+  ]
+}

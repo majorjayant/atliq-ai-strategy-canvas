@@ -1,0 +1,147 @@
+{
+  "id": "okr-planning",
+  "name": "OKR Planning Canvas",
+  "description": "Define Objectives and Key Results to align team goals with company vision and track measurable outcomes.",
+  "category": "Goals",
+  "icon": "Crosshair",
+  "clientName": "OKR Planning Canvas",
+  "sections": [
+    {
+      "id": "s1",
+      "phase": 1,
+      "title": "Vision & Direction",
+      "description": "Establish the strategic context for this OKR cycle.",
+      "color": "blue",
+      "questions": [
+        {
+          "id": "q1",
+          "label": "Strategic Vision",
+          "description": "What is the overarching vision driving this quarter's priorities?",
+          "componentType": "textarea",
+          "icon": "Compass",
+          "reasoning": "A clear vision ensures OKRs ladder up to meaningful outcomes."
+        },
+        {
+          "id": "q2",
+          "label": "Planning Horizon",
+          "description": "What time period does this OKR cycle cover?",
+          "componentType": "date-range",
+          "icon": "Calendar",
+          "reasoning": "Time-boxing creates urgency and enables progress measurement."
+        },
+        {
+          "id": "q3",
+          "label": "Focus Areas",
+          "description": "Which areas deserve the most attention this cycle?",
+          "componentType": "multi-select",
+          "icon": "Layers",
+          "options": ["Revenue Growth", "Customer Satisfaction", "Product Innovation", "Operational Efficiency", "Team Development", "Market Expansion"],
+          "reasoning": "Limiting focus areas prevents resource dilution."
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "phase": 2,
+      "title": "Objective 1",
+      "description": "Define your primary objective and its measurable key results.",
+      "color": "green",
+      "questions": [
+        {
+          "id": "q4",
+          "label": "Objective Statement",
+          "description": "Write a clear, ambitious objective. (e.g., 'Become the market leader in customer satisfaction')",
+          "componentType": "textarea",
+          "icon": "Target",
+          "reasoning": "Great objectives are qualitative, inspirational, and time-bound."
+        },
+        {
+          "id": "q5",
+          "label": "Key Result 1",
+          "description": "Define a measurable outcome that signals achievement of this objective.",
+          "componentType": "textarea",
+          "icon": "CheckCircle",
+          "reasoning": "Key results must be quantifiable — if you can't measure it, you can't manage it."
+        },
+        {
+          "id": "q6",
+          "label": "Key Result 2",
+          "description": "Define a second measurable outcome for this objective.",
+          "componentType": "textarea",
+          "icon": "CheckCircle",
+          "reasoning": "Multiple key results ensure a comprehensive view of progress."
+        },
+        {
+          "id": "q7",
+          "label": "Confidence Level",
+          "description": "How confident are you in achieving this objective?",
+          "componentType": "slider",
+          "icon": "Gauge",
+          "sliderConfig": {"min": 0, "max": 100, "step": 10, "unit": "%", "labels": {"0": "Moonshot", "50": "Stretch", "100": "Committed"}},
+          "reasoning": "Confidence scoring helps calibrate ambition vs. feasibility."
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "phase": 3,
+      "title": "Objective 2",
+      "description": "Define your secondary objective and key results.",
+      "color": "purple",
+      "questions": [
+        {
+          "id": "q8",
+          "label": "Objective Statement",
+          "description": "Write a clear, ambitious second objective.",
+          "componentType": "textarea",
+          "icon": "Target",
+          "reasoning": "A second objective diversifies your strategic bets."
+        },
+        {
+          "id": "q9",
+          "label": "Key Result 1",
+          "description": "Define a measurable outcome for this objective.",
+          "componentType": "textarea",
+          "icon": "CheckCircle",
+          "reasoning": "Quantifiable outcomes create accountability."
+        },
+        {
+          "id": "q10",
+          "label": "Owner",
+          "description": "Who is the primary owner of this objective?",
+          "componentType": "dropdown",
+          "icon": "User",
+          "options": ["CEO/Founder", "VP Engineering", "VP Product", "VP Sales", "VP Marketing", "Team Lead"],
+          "reasoning": "Clear ownership prevents diffusion of responsibility."
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "phase": 4,
+      "title": "Execution & Review",
+      "description": "Plan how you'll track and review OKR progress.",
+      "color": "amber",
+      "questions": [
+        {
+          "id": "q11",
+          "label": "Review Cadence",
+          "description": "How often will you review OKR progress?",
+          "componentType": "radio-card",
+          "icon": "Clock",
+          "options": ["Weekly", "Bi-weekly", "Monthly", "Quarterly"],
+          "reasoning": "Regular reviews keep teams aligned and enable course corrections."
+        },
+        {
+          "id": "q12",
+          "label": "Risks & Blockers",
+          "description": "What potential risks or blockers could derail these OKRs?",
+          "componentType": "tagify",
+          "icon": "AlertTriangle",
+          "options": ["Resource constraints", "Market changes", "Technical debt", "Team turnover", "Competing priorities"],
+          "reasoning": "Anticipating risks enables proactive mitigation."
+        }
+      ]
+    }
+  ]
+}

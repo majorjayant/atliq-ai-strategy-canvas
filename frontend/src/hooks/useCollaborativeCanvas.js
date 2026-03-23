@@ -57,7 +57,12 @@ export const useCollaborativeCanvas = (canvasId, clientName = '') => {
     let reconnectTimer;
 
     const connect = () => {
-      ws = new WebSocket(`${WS_URL}/${canvasId}`);
+      // Pass JWT token as query param if available
+      const authToken = localStorage.getItem('auth_token');
+      const wsUrl = authToken
+        ? `${WS_URL}/${canvasId}?token=${authToken}`
+        : `${WS_URL}/${canvasId}`;
+      ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -67,6 +72,14 @@ export const useCollaborativeCanvas = (canvasId, clientName = '') => {
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(event.data);
+
+          // Respond to server heartbeat pings
+          if (msg.type === 'ping') {
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: 'pong' }));
+            }
+            return;
+          }
 
           if (msg.type === 'connected') {
             setMyUserId(msg.user_id);

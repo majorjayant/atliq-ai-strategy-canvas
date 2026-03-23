@@ -6,10 +6,12 @@ import { CanvasFooter } from '@/components/CanvasFooter';
 import { SectionHeader } from '@/components/canvas/SectionHeader';
 import { QuestionCard } from '@/components/canvas/QuestionCard';
 import { useCollaborativeCanvas } from '@/hooks/useCollaborativeCanvas';
-import { Zap, Sparkles, Users, Check, Loader2, Eye, Pencil, Link2, Wifi, WifiOff } from 'lucide-react';
+import { Zap, Sparkles, Users, Check, Loader2, Eye, Pencil, Link2, Wifi, WifiOff, Download, FileText, Presentation } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+
+const EXPORT_URL = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -233,6 +235,34 @@ export const CanvasEngine = () => {
                 >
                   <Pencil className="w-4 h-4 mr-2" />
                   Edit Response
+                </Button>
+              </>
+            )}
+            {canvasId && (
+              <>
+                <Button
+                  onClick={() => {
+                    window.open(`${EXPORT_URL}/canvases/${canvasId}/export/pdf`, '_blank');
+                    toast.success('Downloading PDF...');
+                  }}
+                  variant="outline"
+                  size="lg"
+                  data-testid="export-pdf-btn"
+                >
+                  <FileText className="w-4 h-4 mr-2" />
+                  Export PDF
+                </Button>
+                <Button
+                  onClick={() => {
+                    window.open(`${EXPORT_URL}/canvases/${canvasId}/export/pptx`, '_blank');
+                    toast.success('Downloading PPTX...');
+                  }}
+                  variant="outline"
+                  size="lg"
+                  data-testid="export-pptx-btn"
+                >
+                  <Presentation className="w-4 h-4 mr-2" />
+                  Export PPTX
                 </Button>
               </>
             )}

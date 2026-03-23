@@ -2,9 +2,9 @@ import React from 'react';
 import * as LucideIcons from 'lucide-react';
 import { DynamicInput } from './DynamicInput';
 
-export const QuestionCard = ({ question, value, onChange, onFocus, readOnly = false }) => {
+const QuestionCardInner = ({ question, value, onChange, onFocus, readOnly = false }) => {
   const IconComponent = LucideIcons[question.icon] || LucideIcons.HelpCircle;
-  
+
   return (
     <div data-testid={`question-inner-${question.id}`} onFocus={onFocus}>
       <div className="flex items-start gap-3 mb-3">
@@ -15,18 +15,18 @@ export const QuestionCard = ({ question, value, onChange, onFocus, readOnly = fa
           </label>
         </div>
       </div>
-      
+
       <p className="text-sm text-muted-foreground mb-4" data-testid={`question-description-${question.id}`}>
         {question.description}
       </p>
-      
+
       <DynamicInput
         question={question}
         value={value}
         onChange={onChange}
         readOnly={readOnly}
       />
-      
+
       {question.reasoning && (
         <div className="mt-6 snapshot-card" data-testid={`question-reasoning-${question.id}`}>
           <div className="flex items-start gap-2">
@@ -41,3 +41,5 @@ export const QuestionCard = ({ question, value, onChange, onFocus, readOnly = fa
     </div>
   );
 };
+
+export const QuestionCard = React.memo(QuestionCardInner);

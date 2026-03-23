@@ -285,7 +285,7 @@ export const DynamicInput = ({ question, value, onChange, readOnly = false }) =>
           const optionDesc = typeof option === 'object' ? option.description : null;
           const isActive = value === optionValue;
           return (
-            <div key={idx} className={`toggle-card ${isActive ? 'active' : ''}`} onClick={() => handleChange(question.id, optionValue)} data-testid={`radio-option-${question.id}-${idx}`}>
+            <div key={idx} className={`toggle-card ${isActive ? 'active' : ''}`} onClick={() => handleChange(question.id, isActive ? '' : optionValue)} data-testid={`radio-option-${question.id}-${idx}`}>
               <div className="flex items-start gap-3">
                 <div className={`w-4 h-4 rounded-full border-2 flex-shrink-0 mt-1 transition-all ${isActive ? 'border-primary bg-primary' : 'border-border'}`}>
                   {isActive && <div className="w-full h-full rounded-full bg-white scale-50"></div>}

@@ -1,0 +1,152 @@
+{
+  "id": "business-model-canvas",
+  "name": "Business Model Canvas",
+  "description": "Map your business model across 9 key building blocks based on the Osterwalder framework.",
+  "category": "Business",
+  "icon": "LayoutGrid",
+  "clientName": "Business Model Canvas",
+  "sections": [
+    {
+      "id": "s1",
+      "phase": 1,
+      "title": "Value Proposition & Customers",
+      "description": "Define what you offer and who you serve.",
+      "color": "blue",
+      "questions": [
+        {
+          "id": "q1",
+          "label": "Value Proposition",
+          "description": "What unique value do you deliver to your customers? What problem do you solve?",
+          "componentType": "textarea",
+          "icon": "Gem",
+          "minHeight": 120,
+          "reasoning": "Your value proposition is the foundation of your entire business model."
+        },
+        {
+          "id": "q2",
+          "label": "Customer Segments",
+          "description": "Who are your most important customers?",
+          "componentType": "tagify",
+          "icon": "Users",
+          "options": ["Enterprise B2B", "SMBs", "Consumers", "Government", "Developers", "Freelancers"],
+          "reasoning": "Different segments may require different value propositions and channels."
+        },
+        {
+          "id": "q3",
+          "label": "Customer Relationships",
+          "description": "What type of relationship does each segment expect?",
+          "componentType": "multi-select",
+          "icon": "Heart",
+          "options": ["Personal assistance", "Self-service", "Automated services", "Community", "Co-creation"],
+          "reasoning": "Relationship type impacts cost structure and customer retention."
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "phase": 2,
+      "title": "Channels & Revenue",
+      "description": "How you reach customers and generate revenue.",
+      "color": "green",
+      "questions": [
+        {
+          "id": "q4",
+          "label": "Distribution Channels",
+          "description": "How do you reach and deliver value to customers?",
+          "componentType": "multi-select",
+          "icon": "Truck",
+          "options": ["Direct sales", "Website/App", "Partner network", "Retail stores", "Marketplace", "API/Platform"],
+          "reasoning": "Channel strategy affects reach, cost, and customer experience."
+        },
+        {
+          "id": "q5",
+          "label": "Revenue Model",
+          "description": "What is your primary revenue model?",
+          "componentType": "radio-card",
+          "icon": "DollarSign",
+          "options": ["Subscription (SaaS)", "Transaction fees", "Licensing", "Freemium + upsell", "Advertising", "Usage-based pricing"],
+          "reasoning": "Revenue model determines scalability and cash flow predictability."
+        },
+        {
+          "id": "q6",
+          "label": "Pricing Confidence",
+          "description": "How confident are you in your current pricing strategy?",
+          "componentType": "likert",
+          "icon": "Gauge",
+          "sliderConfig": {"min": 1, "max": 5, "labels": {"1": "Uncertain", "3": "Testing", "5": "Validated"}},
+          "reasoning": "Pricing confidence indicates market validation maturity."
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "phase": 3,
+      "title": "Key Activities & Resources",
+      "description": "The critical operations and assets that make your model work.",
+      "color": "purple",
+      "questions": [
+        {
+          "id": "q7",
+          "label": "Key Activities",
+          "description": "What are the most important things your company must do?",
+          "componentType": "tagify",
+          "icon": "Zap",
+          "options": ["Product development", "Marketing", "Sales", "Customer support", "Platform management", "R&D"],
+          "reasoning": "Key activities consume the most resources — prioritize ruthlessly."
+        },
+        {
+          "id": "q8",
+          "label": "Key Resources",
+          "description": "What essential resources does your business model require?",
+          "componentType": "multi-select",
+          "icon": "Database",
+          "options": ["Technology platform", "Brand/IP", "Human capital", "Financial capital", "Data assets", "Physical infrastructure"],
+          "reasoning": "Resource gaps are the primary cause of execution failure."
+        },
+        {
+          "id": "q9",
+          "label": "Key Partners",
+          "description": "Who are your essential partners and suppliers?",
+          "componentType": "textarea",
+          "icon": "Handshake",
+          "reasoning": "Partnerships can reduce risk and provide capabilities you can't build alone."
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "phase": 4,
+      "title": "Cost Structure",
+      "description": "Understand the financial foundation of your model.",
+      "color": "amber",
+      "questions": [
+        {
+          "id": "q10",
+          "label": "Cost Model",
+          "description": "Is your business more cost-driven or value-driven?",
+          "componentType": "radio-card",
+          "icon": "Calculator",
+          "options": ["Cost-driven (lean, automation, outsourcing)", "Value-driven (premium, personalization, quality)"],
+          "reasoning": "This fundamental choice shapes every operational decision."
+        },
+        {
+          "id": "q11",
+          "label": "Monthly Burn Rate",
+          "description": "What is your estimated monthly operating cost?",
+          "componentType": "slider",
+          "icon": "Flame",
+          "sliderConfig": {"min": 0, "max": 500000, "step": 10000, "unit": "$", "labels": {"0": "$0", "250000": "$250K", "500000": "$500K"}},
+          "reasoning": "Burn rate determines your runway and fundraising timeline."
+        },
+        {
+          "id": "q12",
+          "label": "Path to Profitability",
+          "description": "When do you expect to reach profitability?",
+          "componentType": "date-range",
+          "icon": "TrendingUp",
+          "reasoning": "A clear timeline creates accountability and investor confidence."
+        }
+      ]
+    }
+  ]
+}

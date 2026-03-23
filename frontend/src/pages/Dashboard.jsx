@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Eye, Trash2, Users, FileText, TrendingUp, Search, Circle, Link2, Check } from 'lucide-react';
+import { Plus, Eye, Trash2, Users, FileText, TrendingUp, Search, Circle, Link2, Check, Layers, LogOut, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AppHeader } from '@/components/AppHeader';
+import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import {
   AlertDialog,
@@ -21,6 +22,7 @@ const API = `${BACKEND_URL}/api`;
 
 export const Dashboard = () => {
   const navigate = useNavigate();
+  const { user, isAuthenticated, logout, isSuperAdmin } = useAuth();
   const [canvases, setCanvases] = useState([]);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -38,7 +40,6 @@ export const Dashboard = () => {
 
   useEffect(() => {
     loadCanvases();
-    // Refresh every 30 seconds to update online status
     const interval = setInterval(loadCanvases, 30000);
     return () => clearInterval(interval);
   }, []);
@@ -67,13 +68,19 @@ export const Dashboard = () => {
     }
   };
 
-  const filteredCanvases = canvases.filter(canvas =>
-    canvas.client_name?.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredCanvases = useMemo(() =>
+    canvases.filter(canvas =>
+      canvas.client_name?.toLowerCase().includes(searchQuery.toLowerCase())
+    ),
+    [canvases, searchQuery]
   );
 
-  const totalResponses = canvases.filter(c => c.has_response).length;
-  const totalQuestions = canvases.reduce((sum, c) => sum + (c.question_count || 0), 0);
-  const avgQuestions = canvases.length > 0 ? Math.round(totalQuestions / canvases.length) : 0;
+  const { totalResponses, totalQuestions, avgQuestions } = useMemo(() => {
+    const responses = canvases.filter(c => c.has_response).length;
+    const questions = canvases.reduce((sum, c) => sum + (c.question_count || 0), 0);
+    const avg = canvases.length > 0 ? Math.round(questions / canvases.length) : 0;
+    return { totalResponses: responses, totalQuestions: questions, avgQuestions: avg };
+  }, [canvases]);
 
   if (loading) {
     return (
@@ -89,7 +96,7 @@ export const Dashboard = () => {
   return (
     <div className="min-h-screen bg-background" data-testid="dashboard">
       <AppHeader />
-      
+
       {/* Header */}
       <div className="border-b border-border bg-gradient-to-r from-primary/10 via-background to-background">
         <div className="max-w-7xl mx-auto px-4 md:px-8 py-8">
@@ -99,23 +106,58 @@ export const Dashboard = () => {
                 Canvas Dashboard
               </h1>
               <p className="text-lg text-muted-foreground">
-                Manage all your strategy canvases and client responses
+                {isAuthenticated
+                  ? `Welcome, ${user?.name || user?.email}. Manage your strategy canvases.`
+                  : 'Manage all your strategy canvases and client responses'}
               </p>
             </div>
-            <Button
-              onClick={() => navigate('/builder')}
-              size="lg"
-              className="bg-primary hover:bg-primary/90"
-              data-testid="create-new-btn"
-            >
-              <Plus className="w-5 h-5 mr-2" />
-              Create New Canvas
-            </Button>
+            <div className="flex items-center gap-3">
+              {isSuperAdmin && (
+                <Button variant="outline" onClick={() => navigate('/admin/users')} data-testid="admin-users-btn">
+                  <Shield className="w-4 h-4 mr-2" />
+                  Manage Users
+                </Button>
+              )}
+              <Button variant="outline" onClick={logout} data-testid="logout-btn">
+                <LogOut className="w-4 h-4 mr-2" />
+                Sign Out
+              </Button>
+              <Button
+                onClick={() => navigate('/builder')}
+                size="lg"
+                className="bg-primary hover:bg-primary/90"
+                data-testid="create-new-btn"
+              >
+                <Plus className="w-5 h-5 mr-2" />
+                Create New Canvas
+              </Button>
+            </div>
           </div>
         </div>
       </div>
 
       <div className="max-w-7xl mx-auto px-4 md:px-8 py-8">
+        {/* Templates CTA */}
+        <div className="mb-8 canvas-card bg-gradient-to-r from-primary/5 to-transparent border-primary/20" data-testid="templates-cta">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
+                <Layers className="w-6 h-6 text-primary" />
+              </div>
+              <div>
+                <h3 className="font-bold text-lg">Start from a Template</h3>
+                <p className="text-sm text-muted-foreground">
+                  SWOT Analysis, OKR Planning, Business Model Canvas, and more
+                </p>
+              </div>
+            </div>
+            <Button onClick={() => navigate('/templates')} variant="outline" data-testid="browse-templates-btn">
+              <Layers className="w-4 h-4 mr-2" />
+              Browse Templates
+            </Button>
+          </div>
+        </div>
+
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
           <div className="canvas-card">
@@ -195,10 +237,16 @@ export const Dashboard = () => {
                 : 'Create your first canvas to get started'}
             </p>
             {!searchQuery && (
-              <Button onClick={() => navigate('/builder')} data-testid="empty-state-create-btn">
-                <Plus className="w-4 h-4 mr-2" />
-                Create Canvas
-              </Button>
+              <div className="flex items-center justify-center gap-3">
+                <Button onClick={() => navigate('/templates')} variant="outline" data-testid="empty-templates-btn">
+                  <Layers className="w-4 h-4 mr-2" />
+                  Start from Template
+                </Button>
+                <Button onClick={() => navigate('/builder')} data-testid="empty-state-create-btn">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Create Canvas
+                </Button>
+              </div>
             )}
           </div>
         ) : (
@@ -211,8 +259,7 @@ export const Dashboard = () => {
                       <h3 className="text-xl font-bold" data-testid={`canvas-name-${canvas.id}`}>
                         {canvas.client_name}
                       </h3>
-                      
-                      {/* Online Status */}
+
                       {canvas.is_online ? (
                         <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-emerald-500/10">
                           <span className="relative flex h-2 w-2">
@@ -237,13 +284,12 @@ export const Dashboard = () => {
                         day: 'numeric',
                         year: 'numeric'
                       })}
-                      {canvas.last_activity && ` • Last activity ${new Date(canvas.last_activity).toLocaleTimeString('en-US', {
+                      {canvas.last_activity && ` \u2022 Last activity ${new Date(canvas.last_activity).toLocaleTimeString('en-US', {
                         hour: '2-digit',
                         minute: '2-digit'
                       })}`}
                     </p>
 
-                    {/* Stats */}
                     <div className="flex items-center gap-6 text-sm">
                       <div className="flex items-center gap-2">
                         <FileText className="w-4 h-4 text-muted-foreground" />
@@ -262,7 +308,6 @@ export const Dashboard = () => {
                     </div>
                   </div>
 
-                  {/* Actions */}
                   <div className="flex items-center gap-2">
                     <Button
                       variant="outline"
