@@ -1,23 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { AppHeader } from '@/components/AppHeader';
 import { CanvasFooter } from '@/components/CanvasFooter';
 import { SectionHeader } from '@/components/canvas/SectionHeader';
 import { QuestionCard } from '@/components/canvas/QuestionCard';
 import { useCollaborativeCanvas } from '@/hooks/useCollaborativeCanvas';
-import { Zap, Sparkles, Users, Check, Loader2, Eye, Pencil, Link2, Wifi, WifiOff, Download, FileText, Presentation } from 'lucide-react';
+import { Zap, Sparkles, Users, Check, Loader2, Eye, Pencil, Link2, Wifi, WifiOff, Download, FileText, Presentation, LayoutGrid, BarChart3, Brain } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-
-const EXPORT_URL = `${process.env.REACT_APP_BACKEND_URL}/api`;
-
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+import { API, EXPORT_URL } from '@/config/api';
+import { ExecutiveSummary } from '@/components/canvas/ExecutiveSummary';
 
 export const CanvasEngine = () => {
   const { canvasId } = useParams();
+  const navigate = useNavigate();
   const [config, setConfig] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -25,6 +23,24 @@ export const CanvasEngine = () => {
   const [viewMode, setViewMode] = useState('edit');
   const [clientName, setClientName] = useState('');
   const [linkCopied, setLinkCopied] = useState(false);
+  const [summary, setSummary] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+
+  const handleGenerateSummary = async () => {
+    if (!canvasId) return;
+    setSummaryLoading(true);
+    try {
+      const res = await axios.get(`${API}/canvases/${canvasId}/export/summary`);
+      if (res.data.success) {
+        setSummary(res.data.summary);
+        toast.success('Executive summary generated!');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Failed to generate summary');
+    } finally {
+      setSummaryLoading(false);
+    }
+  };
 
   const copyShareLink = () => {
     navigator.clipboard.writeText(window.location.href).then(() => {
@@ -206,15 +222,26 @@ export const CanvasEngine = () => {
           {/* Share + View/Edit Toggle */}
           <div className="mt-8 flex items-center justify-center gap-3" data-testid="canvas-actions">
             {canvasId && (
-              <Button
-                onClick={copyShareLink}
-                variant="outline"
-                size="lg"
-                data-testid="share-link-btn"
-              >
-                {linkCopied ? <Check className="w-4 h-4 mr-2 text-emerald-500" /> : <Link2 className="w-4 h-4 mr-2" />}
-                {linkCopied ? 'Copied!' : 'Share Link'}
-              </Button>
+              <>
+                <Button
+                  onClick={copyShareLink}
+                  variant="outline"
+                  size="lg"
+                  data-testid="share-link-btn"
+                >
+                  {linkCopied ? <Check className="w-4 h-4 mr-2 text-emerald-500" /> : <Link2 className="w-4 h-4 mr-2" />}
+                  {linkCopied ? 'Copied!' : 'Share Link'}
+                </Button>
+                <Button
+                  onClick={() => navigate(`/canvas/${canvasId}/spatial`)}
+                  variant="outline"
+                  size="lg"
+                  data-testid="canvas-view-btn"
+                >
+                  <LayoutGrid className="w-4 h-4 mr-2" />
+                  Canvas View
+                </Button>
+              </>
             )}
             {existingResponse && (
               <>
@@ -264,6 +291,34 @@ export const CanvasEngine = () => {
                   <Presentation className="w-4 h-4 mr-2" />
                   Export PPTX
                 </Button>
+                <Button
+                  onClick={() => navigate(`/canvas/${canvasId}/analytics`)}
+                  variant="outline"
+                  size="lg"
+                  data-testid="analytics-btn"
+                >
+                  <BarChart3 className="w-4 h-4 mr-2" />
+                  Analytics
+                </Button>
+                <Button
+                  onClick={handleGenerateSummary}
+                  disabled={summaryLoading}
+                  variant="outline"
+                  size="lg"
+                  data-testid="ai-summary-btn"
+                >
+                  {summaryLoading ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary mr-2" />
+                      Generating...
+                    </>
+                  ) : (
+                    <>
+                      <Brain className="w-4 h-4 mr-2" />
+                      AI Summary
+                    </>
+                  )}
+                </Button>
               </>
             )}
           </div>
@@ -271,6 +326,9 @@ export const CanvasEngine = () => {
 
         <div className="mt-10 h-px bg-gradient-to-r from-transparent via-border to-transparent"></div>
       </div>
+
+      {/* Executive Summary Modal */}
+      {summary && <ExecutiveSummary summary={summary} onClose={() => setSummary(null)} />}
 
       {/* Sections */}
       {config.sections.map((section, sectionIdx) => {

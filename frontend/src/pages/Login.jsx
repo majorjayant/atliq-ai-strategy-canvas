@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import { LogIn, Mail, Lock, Sparkles } from 'lucide-react';
+import { LogIn, Mail, Lock } from 'lucide-react';
 
 export const Login = () => {
   const navigate = useNavigate();
@@ -52,10 +52,6 @@ export const Login = () => {
         {/* Card */}
         <div className="bg-card border border-border rounded-2xl p-8 shadow-lg">
           <div className="text-center mb-8">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 mb-4">
-              <Sparkles className="w-4 h-4 text-primary" />
-              <span className="text-sm font-semibold text-primary">Strategy Canvas</span>
-            </div>
             <h1 className="text-3xl font-extrabold tracking-tight mb-2 text-foreground">
               Welcome Back
             </h1>

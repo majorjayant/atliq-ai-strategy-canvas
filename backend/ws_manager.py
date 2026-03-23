@@ -107,7 +107,8 @@ class ConnectionManager:
             if ws is not sender:
                 try:
                     await ws.send_text(message)
-                except Exception:
+                except Exception as e:
+                    logger.warning(f"WS send failed in room {canvas_id}: {e}")
                     dead.append(ws)
 
         for ws in dead:
@@ -136,7 +137,8 @@ class ConnectionManager:
             if ws is not sender:
                 try:
                     await ws.send_text(message)
-                except Exception:
+                except Exception as e:
+                    logger.warning(f"WS typing send failed in room {canvas_id}: {e}")
                     dead.append(ws)
 
         for ws in dead:

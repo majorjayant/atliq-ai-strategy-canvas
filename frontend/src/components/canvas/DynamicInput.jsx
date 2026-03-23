@@ -278,14 +278,23 @@ export const DynamicInput = ({ question, value, onChange, readOnly = false }) =>
   // Radio Card - needs options
   if (question.componentType === 'radio-card' && hasOptions) {
     return (
-      <div className="grid grid-cols-1 gap-3" data-testid={`radio-group-${question.id}`}>
+      <div role="radiogroup" aria-label={question.label} className="grid grid-cols-1 gap-3" data-testid={`radio-group-${question.id}`}>
         {question.options.map((option, idx) => {
           const optionValue = typeof option === 'string' ? option : option.value;
           const optionLabel = typeof option === 'string' ? option : option.label;
           const optionDesc = typeof option === 'object' ? option.description : null;
           const isActive = value === optionValue;
           return (
-            <div key={idx} className={`toggle-card ${isActive ? 'active' : ''}`} onClick={() => handleChange(question.id, isActive ? '' : optionValue)} data-testid={`radio-option-${question.id}-${idx}`}>
+            <div
+              key={idx}
+              role="radio"
+              aria-checked={isActive}
+              tabIndex={0}
+              className={`toggle-card ${isActive ? 'active' : ''}`}
+              onClick={() => handleChange(question.id, isActive ? '' : optionValue)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleChange(question.id, isActive ? '' : optionValue); } }}
+              data-testid={`radio-option-${question.id}-${idx}`}
+            >
               <div className="flex items-start gap-3">
                 <div className={`w-4 h-4 rounded-full border-2 flex-shrink-0 mt-1 transition-all ${isActive ? 'border-primary bg-primary' : 'border-border'}`}>
                   {isActive && <div className="w-full h-full rounded-full bg-white scale-50"></div>}

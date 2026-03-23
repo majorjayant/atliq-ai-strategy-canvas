@@ -5,8 +5,7 @@ import { ArrowLeft, Download, Filter, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+import { API } from '@/config/api';
 
 export const ResponsesView = () => {
   const { canvasId } = useParams();
@@ -60,9 +59,15 @@ export const ResponsesView = () => {
       })
     ]);
 
-    const csv = [headers, ...rows].map(row => row.map(cell =>
-      typeof cell === 'string' && cell.includes(',') ? `"${cell}"` : cell
-    ).join(',')).join('\n');
+    // Proper CSV escaping: quote all cells, escape internal quotes, strip CSV injection prefixes
+    const escapeCell = (cell) => {
+      let str = String(cell ?? '');
+      // Strip leading formula characters to prevent CSV injection
+      str = str.replace(/^[=+\-@\t\r]/, "'$&");
+      // Escape quotes by doubling them, then wrap in quotes
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+    const csv = [headers, ...rows].map(row => row.map(escapeCell).join(',')).join('\n');
 
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = window.URL.createObjectURL(blob);

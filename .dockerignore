@@ -1,0 +1,10 @@
+node_modules
+__pycache__
+*.pyc
+.env
+.git
+.claude
+*.md
+frontend/node_modules
+frontend/build
+backend/__pycache__

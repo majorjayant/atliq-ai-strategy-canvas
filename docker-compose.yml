@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  # React frontend served by nginx
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    environment:
+      - REACT_APP_BACKEND_URL=http://backend:8001
+    networks:
+      - coolify
+
+  # FastAPI backend + WebSocket
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8001"
+    depends_on:
+      - mongodb
+    env_file:
+      - ./backend/.env
+    environment:
+      - MONGO_URL=mongodb://mongodb:27017/strategy_canvas
+      - CORS_ORIGINS=http://localhost,http://frontend
+    networks:
+      - coolify
+
+  # MongoDB
+  mongodb:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - coolify
+
+networks:
+  coolify:
+    # Set external: true only when deploying via Coolify.
+    # For standalone Docker Compose, use default bridge driver:
+    driver: bridge
+
+volumes:
+  mongo-data:

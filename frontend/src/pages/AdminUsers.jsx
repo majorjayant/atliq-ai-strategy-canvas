@@ -14,8 +14,7 @@ import {
   Users, Plus, Pencil, Trash2, Shield, User, ArrowLeft, X, Save,
 } from 'lucide-react';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+import { API } from '@/config/api';
 
 export const AdminUsers = () => {
   const navigate = useNavigate();

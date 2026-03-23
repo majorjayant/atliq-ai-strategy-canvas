@@ -1,6 +1,6 @@
 # Strategy Canvas Generator — Product Requirements Document
 
-> **Version**: 8.0 — Role-Based Auth + Admin Portal
+> **Version**: 10.0 — AI Templates + Analytics + Comparison + Executive Summary
 > **Last Updated**: March 2026
 > **Maintained By**: AtliQ Technologies
 
@@ -47,10 +47,13 @@ Build a "Strategy Canvas Generator" SaaS platform that intelligently parses raw 
 ## Architecture
 
 - **Frontend**: React 19 + Tailwind CSS + Shadcn/UI + AuthContext + ProtectedRoute/AdminRoute guards
-- **Backend**: FastAPI + MongoDB (Motor async) + JWT Auth with roles + Admin API
-- **Real-time**: WebSocket (native FastAPI WebSocket + custom React hook with heartbeat)
-- **Parser**: Rule-based block architecture in `backend/parser.py` (StrategyCanvasParser v7.0)
+- **Spatial Canvas**: React Flow (@xyflow/react v12) infinite canvas with custom nodes, edges, heatmap
+- **Backend**: FastAPI + MongoDB (Motor async) + JWT Auth (24h, no default secret) + Admin API
+- **AI**: Claude API (Anthropic SDK) — Orchestrator (Analyst-Cartographer-Strategist) + Critic Agent
+- **Real-time**: WebSocket (native FastAPI + custom React hook with heartbeat) + Yjs CRDT relay
+- **Parser**: Rule-based v7.0 (fallback) + AI Orchestrator v1.0 (semantic, spatial coordinates)
 - **Export**: ReportLab (PDF) + python-pptx (PPTX) in `backend/export.py`
+- **Deploy**: Docker Compose (nginx + FastAPI + MongoDB) or manual (Railway/Render/Netlify)
 
 ## Key Files
 
@@ -165,15 +168,106 @@ Build a "Strategy Canvas Generator" SaaS platform that intelligently parses raw 
 - [x] Performance optimizations (useMemo, React.memo)
 - [x] Login page UI redesign
 
+## v9.0 Feature Acceptance Criteria
+
+### AI Orchestrator (Analyst-Cartographer-Strategist)
+- [x] `POST /api/parse/ai` endpoint calls Claude API with 3-phase semantic analysis
+- [x] AI output matches existing JSON schema (sections, questions, component types)
+- [x] Spatial layout coordinates (x, y, width, height) assigned to each section
+- [x] Default grid layout generated if AI omits coordinates
+- [x] CanvasBuilder has "AI Generate" / "Quick Generate" toggle
+- [x] AI metadata (model, latency, tokens) displayed in preview
+- [x] Rule-based `/api/parse` remains as instant fallback
+- [x] Feature flag `AI_ENABLED` to disable AI parsing
+
+### AI Critic Agent
+- [x] Validates canvas for omissions, misclassifications, spatial logic errors, contradictions
+- [x] Returns score (0-100), issues list, approval status, and relationship edges
+- [x] Integrated into orchestrator with max 2 refinement cycles on rejection
+- [x] Non-fatal — canvas generation works even if critic fails
+- [x] Quality report displayed in CanvasBuilder preview step
+- [x] Relationship edges stored in config metadata for spatial canvas
+
+### Spatial Infinite Canvas
+- [x] React Flow canvas at `/canvas/:id/spatial` with pan/zoom/drag
+- [x] Custom SectionNode with color-coded phase badges
+- [x] Custom QuestionNode wrapping existing QuestionCard (no duplication)
+- [x] Heatmap coloring by completion percentage (red/yellow/green)
+- [x] Canvas toolbar with zoom, minimap, heatmap toggle
+- [x] Relational arrows between questions (from critic edges)
+- [x] Remote typing cursor overlay
+- [x] "Form View" / "Canvas View" toggle between views
+- [x] Layout positions persist via `PUT /api/canvases/:id/layout`
+
+### Security & Performance Hardening (v9.0+)
+- [x] JWT_SECRET is mandatory — no default fallback; server exits if not set
+- [x] JWT expiration reduced from 72h to 24h
+- [x] Super admin credentials have no defaults — must be configured via env vars
+- [x] Rate limiting via slowapi on public endpoints (30/min parse, 10/min AI, 60/min canvas)
+- [x] All Claude API calls wrapped with `asyncio.to_thread()` — prevents event loop blocking
+- [x] 5xx error responses sanitized — no internal details leaked to clients
+- [x] CSV export protected against formula injection (=, +, -, @)
+- [x] Radio cards keyboard accessible (Enter/Space + ARIA roles)
+- [x] ExecutiveSummary modal has focus trap + Escape key dismissal + ARIA dialog role
+- [x] Field locking timeout increased from 3s to 10s
+- [x] HTTP fallback debounce flattened (was nested 600ms + 300ms)
+- [x] Bare exception handlers replaced with logged warnings
+- [x] Dead code removed (Register.jsx)
+- [x] API URL extracted to shared config — all pages import from `config/api.js`
+- [x] Consistent `auth_token` localStorage key across all components
+- [x] Lazy loading on all page components via React.lazy + Suspense
+- [x] Dashboard polling pauses when tab is hidden (visibility API)
+
+### Docker Deployment
+- [x] docker-compose.yml with frontend (nginx), backend (uvicorn), MongoDB services
+- [x] Multi-stage frontend Dockerfile (node build + nginx serve)
+- [x] Backend Dockerfile with Python 3.11-slim
+- [x] nginx.conf with SPA routing + API proxy
+- [x] Coolify-compatible network configuration
+
+## v10.0 Feature Acceptance Criteria
+
+### AI-Powered Canvas Templates
+- [x] `POST /api/templates/generate` accepts industry description, returns complete template
+- [x] AI generates 3-5 sections with domain-specific questions, benchmarks, component types
+- [x] Generated templates saved to `db.ai_templates` for reuse
+- [x] Template Library UI has AI generation input with "Generate Template with AI" button
+- [x] Generated templates appear in the grid immediately after creation
+- [x] Template validation ensures all required fields (name, description, category, config)
+
+### Canvas Analytics Dashboard
+- [x] `GET /api/canvases/:id/analytics` returns per-section completion, per-question stats
+- [x] Analytics page at `/canvas/:id/analytics` with summary cards (responses, completion, sections, high skip-rate)
+- [x] Completion by section with progress bars
+- [x] Most skipped questions list with skip percentage
+- [x] Response distributions for radio-card, multi-select, dropdown (bar charts)
+- [x] Average/min/max for slider and likert questions
+- [x] Analytics button accessible from CanvasEngine toolbar
+
+### Multi-Canvas Strategy Comparison
+- [x] `POST /api/canvases/compare` accepts 2-3 canvas IDs, returns aligned sections with diff
+- [x] Comparison page at `/compare` with canvas selector (2-3 selection)
+- [x] Side-by-side view with aligned questions across canvases
+- [x] Diff highlighting: amber border for divergent answers
+- [x] Diff count in header
+- [x] Handles missing questions (section in one canvas but not another)
+- [x] URL-shareable comparison via `?ids=` query param
+
+### AI Executive Summary
+- [x] `GET /api/canvases/:id/export/summary` generates structured executive summary
+- [x] Summary includes: title, overview, key findings, risks with severity, recommendations with priority, metrics to track
+- [x] Full-screen modal display with structured sections
+- [x] "AI Summary" button in CanvasEngine toolbar
+- [x] Loading state while Claude processes
+- [x] Returns 400 if canvas has no responses
+- [x] Non-fatal: graceful error if AI service unavailable
+
 ## Backlog
 
 - [ ] P1: Canvas sharing with specific users (invite-by-email with viewer/editor permissions)
-- [ ] P2: AI-powered parsing (LLM integration for unstructured text)
-- [ ] P3: Analytics dashboard (completion rates, response patterns, user activity)
-- [ ] P4: Rate limiting middleware (protect against abuse)
-- [ ] P5: Server-side field locking registry (prevent conflicts more reliably)
-- [ ] P6: Audit log for admin actions (user creation, deletion, role changes)
-- [ ] P7: Password reset flow (admin-initiated or email-based)
-- [ ] P8: Bulk user import (CSV upload)
-- [ ] P9: Canvas duplication / cloning
-- [ ] P10: Custom branding per tenant (logo, colors)
+- [ ] P2: Rate limiting middleware (protect against abuse)
+- [ ] P3: Full Yjs CRDT sync (replace field-level WS with conflict-free editing)
+- [ ] P4: Audit log for admin actions (user creation, deletion, role changes)
+- [ ] P5: Password reset flow (admin-initiated or email-based)
+- [ ] P6: Webhook integrations (Slack, email, Zapier)
+- [ ] P7: Custom branding per tenant (logo, colors)

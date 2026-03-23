@@ -18,8 +18,10 @@ import json
 import glob
 from datetime import datetime, timezone
 
+from pydantic import BaseModel, Field
 from models import (
-    StatusCheck, StatusCheckCreate, ParseRequest, CanvasCreate, Canvas,
+    StatusCheck, StatusCheckCreate, ParseRequest, AIParseRequest,
+    CanvasCreate, Canvas, CanvasLayoutUpdate,
     CanvasStateCreate, CanvasState, ParserFeedback, TemplateResponse,
     UserRegister, UserLogin, UserResponse, TokenResponse,
     AdminUserCreate, AdminUserUpdate,
@@ -56,9 +58,9 @@ logger = logging.getLogger(__name__)
 client = AsyncIOMotorClient(_mongo_url)
 db = client[_db_name]
 
-# Super admin defaults
-SUPERADMIN_EMAIL = os.environ.get("SUPERADMIN_EMAIL", "admin@atliq.com")
-SUPERADMIN_PASSWORD = os.environ.get("SUPERADMIN_PASSWORD", "AtliQ@Super2024")
+# Super admin configuration — no defaults for credentials
+SUPERADMIN_EMAIL = os.environ.get("SUPERADMIN_EMAIL", "")
+SUPERADMIN_PASSWORD = os.environ.get("SUPERADMIN_PASSWORD", "")
 SUPERADMIN_NAME = os.environ.get("SUPERADMIN_NAME", "Super Admin")
 
 
@@ -76,29 +78,35 @@ async def lifespan(app: FastAPI):
         logger.warning(f"Index creation note: {e}")
 
     # Seed super admin if not exists
-    try:
-        existing_admin = await db.users.find_one({"email": SUPERADMIN_EMAIL.lower()})
-        if not existing_admin:
-            admin_doc = {
-                "id": str(uuid.uuid4()),
-                "email": SUPERADMIN_EMAIL.lower(),
-                "name": SUPERADMIN_NAME,
-                "role": "superadmin",
-                "password_hash": hash_password(SUPERADMIN_PASSWORD),
-                "created_at": datetime.now(timezone.utc).isoformat(),
-            }
-            await db.users.insert_one(admin_doc)
-            logger.info(f"Super admin seeded: {SUPERADMIN_EMAIL}")
-        else:
-            # Ensure existing admin has superadmin role
-            if existing_admin.get("role") != "superadmin":
-                await db.users.update_one(
-                    {"email": SUPERADMIN_EMAIL.lower()},
-                    {"$set": {"role": "superadmin"}}
-                )
-                logger.info(f"Upgraded {SUPERADMIN_EMAIL} to superadmin role")
-    except Exception as e:
-        logger.error(f"Super admin seed error: {e}")
+    if not SUPERADMIN_EMAIL or not SUPERADMIN_PASSWORD:
+        logger.warning(
+            "SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD not set. "
+            "No super admin will be seeded. Set these env vars for first-time setup."
+        )
+    else:
+        try:
+            existing_admin = await db.users.find_one({"email": SUPERADMIN_EMAIL.lower()})
+            if not existing_admin:
+                admin_doc = {
+                    "id": str(uuid.uuid4()),
+                    "email": SUPERADMIN_EMAIL.lower(),
+                    "name": SUPERADMIN_NAME,
+                    "role": "superadmin",
+                    "password_hash": hash_password(SUPERADMIN_PASSWORD),
+                    "created_at": datetime.now(timezone.utc).isoformat(),
+                }
+                await db.users.insert_one(admin_doc)
+                logger.info(f"Super admin seeded: {SUPERADMIN_EMAIL}")
+            else:
+                # Ensure existing admin has superadmin role
+                if existing_admin.get("role") != "superadmin":
+                    await db.users.update_one(
+                        {"email": SUPERADMIN_EMAIL.lower()},
+                        {"$set": {"role": "superadmin"}}
+                    )
+                    logger.info(f"Upgraded {SUPERADMIN_EMAIL} to superadmin role")
+        except Exception as e:
+            logger.error(f"Super admin seed error: {e}")
 
     yield
     client.close()
@@ -109,6 +117,16 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 api_router = APIRouter(prefix="/api")
+
+# ─── Rate Limiting ───
+
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
+
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 
 # ─── Load Templates ───
@@ -270,16 +288,59 @@ async def root():
 # ─── Parser Endpoints ───
 
 @api_router.post("/parse")
-async def parse_text(request: ParseRequest):
+@limiter.limit("30/minute")
+async def parse_text(request: Request, data: ParseRequest):
     """Parse raw questionnaire text into structured JSON config, using learned rules."""
     try:
         learned_rules = await db.parser_rules.find_one({"type": "learned"}, {"_id": 0})
-        config = parse_questionnaire(request.raw_text, learned_rules=learned_rules)
-        config['clientName'] = request.client_name
+        config = parse_questionnaire(data.raw_text, learned_rules=learned_rules)
+        config['clientName'] = data.client_name
         return {"success": True, "config": config}
     except Exception as e:
         logger.error(f"Parse error: {str(e)}")
         raise HTTPException(status_code=400, detail=f"Parsing failed: {str(e)}")
+
+
+@api_router.post("/parse/ai")
+@limiter.limit("10/minute")
+async def parse_text_ai(request: Request, data: AIParseRequest):
+    """Parse raw text using Claude AI orchestrator (Analyst-Cartographer-Strategist)."""
+    from ai_config import get_ai_enabled
+
+    if not get_ai_enabled():
+        raise HTTPException(status_code=503, detail="AI parsing is disabled")
+
+    try:
+        from ai_orchestrator import ai_parse
+
+        result = await ai_parse(
+            raw_text=data.raw_text,
+            client_name=data.client_name or "Generated Canvas",
+            model=data.ai_model,
+            temperature=data.temperature,
+        )
+
+        # Store generation metadata for observability
+        await db.ai_generations.insert_one({
+            "client_name": data.client_name,
+            "ai_metadata": result["ai_metadata"],
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        })
+
+        response_data = {
+            "success": True,
+            "config": result["config"],
+            "ai_metadata": result["ai_metadata"],
+        }
+        if "audit" in result:
+            response_data["audit"] = result["audit"]
+        return response_data
+    except ValueError as e:
+        logger.error(f"AI parse error: {str(e)}")
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"AI parse unexpected error: {str(e)}")
+        raise HTTPException(status_code=500, detail="AI parsing failed")
 
 
 @api_router.post("/parser/feedback")
@@ -319,7 +380,7 @@ async def submit_parser_feedback(feedback: ParserFeedback):
         return {"success": True, "learned_rules": learned}
     except Exception as e:
         logger.error(f"Feedback error: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to process feedback: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to process feedback")
 
 
 @api_router.get("/parser/rules")
@@ -377,11 +438,12 @@ async def create_canvas(canvas_data: CanvasCreate, current_user: dict = Depends(
         return canvas
     except Exception as e:
         logger.error(f"Create canvas error: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to create canvas: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to create canvas")
 
 
 @api_router.get("/canvases/{canvas_id}")
-async def get_canvas(canvas_id: str):
+@limiter.limit("60/minute")
+async def get_canvas(request: Request, canvas_id: str):
     """Get a specific canvas by ID. Public — clients access via shared link."""
     try:
         canvas = await db.canvases.find_one({"id": canvas_id}, {"_id": 0})
@@ -423,6 +485,56 @@ async def delete_canvas(canvas_id: str, current_user: dict = Depends(get_current
     except Exception as e:
         logger.error(f"Delete canvas error: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to delete canvas")
+
+
+@api_router.put("/canvases/{canvas_id}/layout")
+async def update_canvas_layout(
+    canvas_id: str,
+    layout_data: CanvasLayoutUpdate,
+    current_user: dict = Depends(get_current_user),
+):
+    """Update spatial layout positions for a canvas."""
+    try:
+        canvas = await db.canvases.find_one({"id": canvas_id}, {"_id": 0})
+        if not canvas:
+            raise HTTPException(status_code=404, detail="Canvas not found")
+
+        # Owner or superadmin
+        if current_user.get("role") != "superadmin" and canvas.get("owner_id") != current_user["id"]:
+            raise HTTPException(status_code=403, detail="Not authorized")
+
+        config = canvas.get("config", {})
+        sections = config.get("sections", [])
+
+        # Apply layout updates to matching sections
+        for section in sections:
+            sid = section.get("id")
+            if sid and sid in layout_data.sections:
+                section["layout"] = layout_data.sections[sid]
+
+        # Apply question layout updates if provided
+        if layout_data.questions:
+            for section in sections:
+                for q in section.get("questions", []):
+                    qid = q.get("id")
+                    if qid and qid in layout_data.questions:
+                        q["layout"] = layout_data.questions[qid]
+
+        await db.canvases.update_one(
+            {"id": canvas_id},
+            {"$set": {
+                "config": config,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }},
+        )
+
+        logger.info(f"Canvas layout updated: {canvas_id}")
+        return {"success": True, "message": "Layout updated"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Update layout error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to update layout")
 
 
 @api_router.get("/canvases/{canvas_id}/responses")
@@ -501,7 +613,7 @@ async def deploy_canvas(config: Dict[str, Any], current_user: dict = Depends(get
         return {"success": True, "message": "Canvas deployed successfully", "canvas_id": canvas.id}
     except Exception as e:
         logger.error(f"Deploy error: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to deploy canvas: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to deploy canvas")
 
 
 @api_router.post("/canvases/{canvas_id}/online")
@@ -589,7 +701,7 @@ async def save_canvas_state(state: CanvasStateCreate):
         return result
     except Exception as e:
         logger.error(f"Save error: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to save: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to save")
 
 
 @api_router.get("/canvas/{canvas_id}")
@@ -608,7 +720,7 @@ async def get_canvas_state(canvas_id: str):
         return result
     except Exception as e:
         logger.error(f"Get state error: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to get state: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to get state")
 
 
 # ─── Template Endpoints ───
@@ -672,6 +784,302 @@ async def create_canvas_from_template(template_id: str, current_user: dict = Dep
     return {"success": True, "canvas_id": canvas.id, "client_name": canvas.client_name}
 
 
+# ─── AI Template Generation ───
+
+class AITemplateRequest(BaseModel):
+    description: str = Field(..., min_length=3, max_length=5000)
+
+
+@api_router.post("/templates/generate")
+async def generate_template_ai(
+    request: AITemplateRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """Generate a canvas template from an industry description using AI."""
+    from ai_config import get_ai_enabled
+
+    if not get_ai_enabled():
+        raise HTTPException(status_code=503, detail="AI features are disabled")
+
+    try:
+        from ai_templates import generate_ai_template
+
+        result = await generate_ai_template(request.description)
+        template_data = result["template"]
+
+        # Store as a reusable template in DB
+        template_doc = {
+            "id": f"ai-{uuid.uuid4().hex[:8]}",
+            "name": template_data["name"],
+            "description": template_data["description"],
+            "category": template_data["category"],
+            "icon": template_data.get("icon", "Sparkles"),
+            "config": template_data["config"],
+            "generated_by": current_user["id"],
+            "ai_generated": True,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+
+        section_count = len(template_data["config"].get("sections", []))
+        question_count = sum(
+            len(s.get("questions", []))
+            for s in template_data["config"].get("sections", [])
+        )
+        template_doc["section_count"] = section_count
+        template_doc["question_count"] = question_count
+
+        await db.ai_templates.insert_one(template_doc)
+
+        logger.info(f"AI template generated: {template_doc['id']} - {template_doc['name']}")
+        return {
+            "success": True,
+            "template": {
+                "id": template_doc["id"],
+                "name": template_doc["name"],
+                "description": template_doc["description"],
+                "category": template_doc["category"],
+                "icon": template_doc["icon"],
+                "section_count": section_count,
+                "question_count": question_count,
+                "config": template_data["config"],
+            },
+            "ai_metadata": result["ai_metadata"],
+        }
+    except ValueError as e:
+        logger.error(f"AI template error: {str(e)}")
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"AI template unexpected error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to generate template")
+
+
+# ─── Analytics Endpoints ───
+
+@api_router.get("/canvases/{canvas_id}/analytics")
+async def get_canvas_analytics(canvas_id: str):
+    """Get aggregate analytics for a canvas: completion by section, response distributions."""
+    canvas = await db.canvases.find_one({"id": canvas_id}, {"_id": 0})
+    if not canvas:
+        raise HTTPException(status_code=404, detail="Canvas not found")
+
+    responses = await db.canvas_states.find(
+        {"canvas_id": canvas_id}, {"_id": 0}
+    ).to_list(1000)
+
+    config = canvas.get("config", {})
+    sections = config.get("sections", [])
+
+    # Per-section completion
+    section_stats = []
+    for section in sections:
+        questions = section.get("questions", [])
+        qids = [q["id"] for q in questions]
+        total_possible = len(qids) * max(len(responses), 1)
+        answered_count = 0
+        for resp in responses:
+            answers = resp.get("answers", {})
+            for qid in qids:
+                v = answers.get(qid)
+                if v and (not isinstance(v, list) or len(v) > 0):
+                    answered_count += 1
+
+        section_stats.append({
+            "id": section["id"],
+            "title": section.get("title", ""),
+            "phase": section.get("phase", 0),
+            "question_count": len(questions),
+            "completion_pct": round(answered_count / total_possible * 100) if total_possible > 0 else 0,
+        })
+
+    # Per-question stats (distributions for choice types, skip rate)
+    question_stats = []
+    for section in sections:
+        for q in section.get("questions", []):
+            qid = q["id"]
+            comp_type = q.get("componentType", "textarea")
+            values = [r.get("answers", {}).get(qid) for r in responses]
+            answered = [v for v in values if v and (not isinstance(v, list) or len(v) > 0)]
+            skip_rate = round((1 - len(answered) / max(len(values), 1)) * 100)
+
+            stat = {
+                "id": qid,
+                "label": q.get("label", ""),
+                "componentType": comp_type,
+                "response_count": len(answered),
+                "skip_rate": skip_rate,
+            }
+
+            # Distribution for choice-based types
+            if comp_type in ("radio-card", "dropdown") and answered:
+                dist = {}
+                for v in answered:
+                    dist[str(v)] = dist.get(str(v), 0) + 1
+                stat["distribution"] = dist
+            elif comp_type == "multi-select" and answered:
+                dist = {}
+                for v in answered:
+                    if isinstance(v, list):
+                        for item in v:
+                            dist[str(item)] = dist.get(str(item), 0) + 1
+                stat["distribution"] = dist
+            elif comp_type in ("slider", "likert") and answered:
+                numeric = [float(v) for v in answered if v is not None]
+                if numeric:
+                    stat["average"] = round(sum(numeric) / len(numeric), 1)
+                    stat["min"] = min(numeric)
+                    stat["max"] = max(numeric)
+
+            question_stats.append(stat)
+
+    return {
+        "canvas_id": canvas_id,
+        "client_name": canvas.get("client_name", ""),
+        "total_responses": len(responses),
+        "overall_completion": canvas.get("completion_percentage", 0),
+        "section_stats": section_stats,
+        "question_stats": question_stats,
+    }
+
+
+# ─── Comparison Endpoint ───
+
+@api_router.post("/canvases/compare")
+async def compare_canvases(canvas_ids: List[str]):
+    """Compare 2-3 canvases side-by-side. Returns aligned sections and diff data."""
+    if len(canvas_ids) < 2 or len(canvas_ids) > 3:
+        raise HTTPException(status_code=400, detail="Provide 2 or 3 canvas IDs")
+
+    canvases = []
+    for cid in canvas_ids:
+        canvas = await db.canvases.find_one({"id": cid}, {"_id": 0})
+        if not canvas:
+            raise HTTPException(status_code=404, detail=f"Canvas not found: {cid}")
+        state = await db.canvas_states.find_one({"canvas_id": cid}, {"_id": 0})
+        answers = state.get("answers", {}) if state else {}
+        canvases.append({"canvas": canvas, "answers": answers})
+
+    # Build comparison structure
+    comparison = {
+        "canvases": [],
+        "sections": [],
+        "diffs": [],
+    }
+
+    # Canvas metadata
+    for item in canvases:
+        c = item["canvas"]
+        comparison["canvases"].append({
+            "id": c["id"],
+            "client_name": c.get("client_name", ""),
+            "created_at": c.get("created_at", ""),
+            "completion_percentage": c.get("completion_percentage", 0),
+            "question_count": c.get("question_count", 0),
+        })
+
+    # Collect all unique section titles and questions across canvases
+    all_sections = {}
+    for item in canvases:
+        config = item["canvas"].get("config", {})
+        for section in config.get("sections", []):
+            title = section.get("title", "")
+            if title not in all_sections:
+                all_sections[title] = {
+                    "title": title,
+                    "phase": section.get("phase", 0),
+                    "questions": {},
+                }
+            for q in section.get("questions", []):
+                qlabel = q.get("label", "")
+                if qlabel not in all_sections[title]["questions"]:
+                    all_sections[title]["questions"][qlabel] = {
+                        "label": qlabel,
+                        "id": q["id"],
+                        "componentType": q.get("componentType", "textarea"),
+                    }
+
+    # Build aligned comparison with diffs
+    for title, sec_data in all_sections.items():
+        section_comparison = {
+            "title": title,
+            "phase": sec_data["phase"],
+            "questions": [],
+        }
+
+        for qlabel, q_meta in sec_data["questions"].items():
+            q_comparison = {
+                "label": qlabel,
+                "componentType": q_meta["componentType"],
+                "values": [],
+                "has_diff": False,
+            }
+
+            values = []
+            for item in canvases:
+                # Find matching question by label
+                answer = None
+                config = item["canvas"].get("config", {})
+                for section in config.get("sections", []):
+                    for q in section.get("questions", []):
+                        if q.get("label") == qlabel:
+                            answer = item["answers"].get(q["id"], "")
+                            break
+                values.append(answer if answer else "")
+                q_comparison["values"].append(answer if answer else "")
+
+            # Detect differences
+            non_empty = [str(v) for v in values if v]
+            if len(set(non_empty)) > 1:
+                q_comparison["has_diff"] = True
+                comparison["diffs"].append({
+                    "section": title,
+                    "question": qlabel,
+                    "values": q_comparison["values"],
+                })
+
+            section_comparison["questions"].append(q_comparison)
+
+        comparison["sections"].append(section_comparison)
+
+    return comparison
+
+
+# ─── AI Executive Summary for Export ───
+
+@api_router.get("/canvases/{canvas_id}/export/summary")
+async def export_ai_summary(canvas_id: str):
+    """Generate an AI executive summary of canvas responses."""
+    from ai_config import get_ai_enabled
+
+    if not get_ai_enabled():
+        raise HTTPException(status_code=503, detail="AI features are disabled")
+
+    canvas = await db.canvases.find_one({"id": canvas_id}, {"_id": 0})
+    if not canvas:
+        raise HTTPException(status_code=404, detail="Canvas not found")
+
+    state = await db.canvas_states.find_one({"canvas_id": canvas_id}, {"_id": 0})
+    answers = state.get("answers", {}) if state else {}
+
+    if not answers:
+        raise HTTPException(status_code=400, detail="No responses to summarize")
+
+    try:
+        from ai_summary import generate_executive_summary
+
+        result = await generate_executive_summary(canvas, answers)
+        return {
+            "success": True,
+            "summary": result["summary"],
+            "ai_metadata": result["ai_metadata"],
+        }
+    except ValueError as e:
+        logger.error(f"AI summary error: {str(e)}")
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"AI summary unexpected error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to generate summary")
+
+
 # ─── Export Endpoints ───
 
 @api_router.get("/canvases/{canvas_id}/export/pdf")
@@ -700,7 +1108,7 @@ async def export_canvas_pdf(canvas_id: str):
         )
     except Exception as e:
         logger.error(f"PDF export error: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"PDF export failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="PDF export failed")
 
 
 @api_router.get("/canvases/{canvas_id}/export/pptx")
@@ -729,7 +1137,7 @@ async def export_canvas_pptx(canvas_id: str):
         )
     except Exception as e:
         logger.error(f"PPTX export error: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"PPTX export failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="PPTX export failed")
 
 
 # ─── Status Endpoints ───
@@ -853,6 +1261,20 @@ async def websocket_canvas(websocket: WebSocket, canvas_id: str):
         logger.error(f"WebSocket error: {str(e)}")
         manager.disconnect(websocket, canvas_id)
         await manager._broadcast_presence(canvas_id)
+
+
+# ─── Yjs WebSocket (CRDT-based collaboration) ───
+
+@app.websocket("/api/ws/yjs/{canvas_id}")
+async def websocket_yjs(websocket: WebSocket, canvas_id: str):
+    """Yjs WebSocket endpoint for CRDT-based real-time collaboration."""
+    canvas = await db.canvases.find_one({"id": canvas_id}, {"_id": 0, "id": 1})
+    if not canvas:
+        await websocket.close(code=4004, reason="Canvas not found")
+        return
+
+    from yjs_server import yjs_websocket_handler
+    await yjs_websocket_handler(websocket, canvas_id)
 
 
 # ─── Middleware (MUST be added after router inclusion in FastAPI) ───

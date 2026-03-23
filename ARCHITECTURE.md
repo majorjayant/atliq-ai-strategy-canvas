@@ -102,7 +102,7 @@
 |  +--- Authentication (auth.py) --------------------------------------------+
 |  | hash_password(password) → bcrypt hash                                    |
 |  | verify_password(plain, hashed) → bool                                    |
-|  | create_access_token(user_id, email, role) → JWT (72h, includes role)     |
+|  | create_access_token(user_id, email, role) → JWT (24h, includes role)     |
 |  | decode_token(token) → {sub, email, role, exp, iat}                       |
 |  | get_current_user_optional(request) → user | None                         |
 |  | get_current_user(request) → user (raises 401)                            |
@@ -169,7 +169,7 @@
                                     |   email: "...",    |
                                     |   role: "user" |  |
                                     |        "superadmin"|
-                                    |   exp: 72h        |
+                                    |   exp: 24h        |
                                     | }                 |
                                     +-------------------+
                                             |
@@ -376,7 +376,7 @@ App.js
 
 | Layer | Protection |
 |-------|-----------|
-| Authentication | JWT with role claim, 72h expiry, bcrypt password hashing |
+| Authentication | JWT with role claim, 24h expiry, bcrypt password hashing |
 | Authorization | `require_superadmin` dependency for admin endpoints |
 | Role filtering | Canvases filtered by `owner_id` for regular users |
 | No public registration | Users created only via admin API |

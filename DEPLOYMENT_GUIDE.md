@@ -1,6 +1,6 @@
 # Complete Deployment Guide: GitHub + Netlify + Backend Hosting
 
-> **Version 8.0** — Updated for role-based auth, admin portal, and admin-managed user access
+> **Version 10.0** — Updated for AI templates, analytics, comparison, executive summary, and security hardening
 
 ## Step 1: Clone the Repo
 
@@ -43,23 +43,33 @@ Your hosting must support **WebSocket connections** (not just HTTP). The collabo
 
 ### Environment Variables (All Backend Hosts)
 
-```
-# Required
+```bash
+# Required — server will not start without these
 MONGO_URL=mongodb+srv://user:pass@cluster.mongodb.net/strategy_canvas?retryWrites=true&w=majority
 DB_NAME=strategy_canvas
-CORS_ORIGINS=https://your-app-name.netlify.app
 JWT_SECRET=generate-a-strong-random-string-here
 
-# Super Admin Credentials (optional — defaults shown)
-SUPERADMIN_EMAIL=admin@atliq.com
-SUPERADMIN_PASSWORD=AtliQ@Super2024
+# Required for first-time setup — super admin seeding
+SUPERADMIN_EMAIL=admin@yourcompany.com
+SUPERADMIN_PASSWORD=your-strong-password
+
+# Optional
+CORS_ORIGINS=https://your-app-name.netlify.app
 SUPERADMIN_NAME=Super Admin
+
+# AI Features (optional — rule-based parser works without these)
+ANTHROPIC_API_KEY=sk-ant-...
+AI_ENABLED=true
+AI_MODEL=claude-sonnet-4-6-20250514
+AI_MAX_TOKENS=4096
+AI_TEMPERATURE=0.3
 ```
 
-> **Important**:
-> - Generate a strong random `JWT_SECRET` for production: `openssl rand -hex 32`
-> - **Change the default super admin credentials** for production via `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD`
-> - The super admin is automatically created on first startup if not already in the database
+> **Security Notes**:
+> - `JWT_SECRET` is **mandatory** — the server exits immediately if not set. Generate one: `python -c "import secrets; print(secrets.token_hex(32))"`
+> - Super admin credentials have **no defaults** — if not set, no admin account is created. You must configure these on first run.
+> - JWT tokens expire after **24 hours** (users must re-login daily)
+> - `ANTHROPIC_API_KEY` is only needed if you want AI-powered canvas generation. Without it, the rule-based parser v7.0 handles all text parsing.
 
 ### Option A: Railway (Recommended)
 
@@ -285,3 +295,51 @@ REACT_APP_BACKEND_URL=https://your-backend.up.railway.app
 /api/*  ->  https://your-backend.up.railway.app/api/:splat  (200 proxy)
 /*      ->  /index.html  (200 SPA fallback)
 ```
+
+---
+
+## Docker Deployment (Alternative)
+
+For self-hosted or Coolify deployment, use Docker Compose:
+
+### Prerequisites
+- Docker and Docker Compose installed
+- MongoDB Atlas connection string (or local MongoDB)
+
+### Quick Start
+
+```bash
+# 1. Clone and configure
+git clone https://github.com/majorjayant/atliq-ai-strategy-canvas.git
+cd atliq-ai-strategy-canvas
+
+# 2. Create backend/.env with required variables (see above)
+cp backend/.env.example backend/.env
+# Edit backend/.env with your values
+
+# 3. Build and start all services
+docker-compose up --build
+```
+
+### Services
+
+| Service | Port | Description |
+|---------|------|-------------|
+| `frontend` | 80 | nginx serving React build + API proxy |
+| `backend` | 8001 | FastAPI + WebSocket server |
+| `mongodb` | 27017 | MongoDB (with persistent volume) |
+
+### Architecture
+
+```
+Browser → nginx (port 80)
+              ├── Static files → React build
+              ├── /api/* → proxy to backend:8001
+              └── /api/ws/* → WebSocket proxy to backend:8001
+```
+
+### Notes
+- Frontend Dockerfile uses multi-stage build (node:20 build + nginx:alpine serve)
+- `REACT_APP_BACKEND_URL` is baked at build time; set as Docker build arg if needed
+- MongoDB data persists in `mongo-data` Docker volume
+- For Coolify: the `coolify` network is configured as external in docker-compose.yml

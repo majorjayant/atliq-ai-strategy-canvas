@@ -1,9 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
-
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
-const WS_URL = BACKEND_URL.replace(/^http/, 'ws') + '/api/ws/canvas';
+import { API, WS_URL } from '@/config/api';
 
 const DEBOUNCE_MS = 600;
 
@@ -146,10 +143,10 @@ export const useCollaborativeCanvas = (canvasId, clientName = '') => {
     if (activeFieldTimersRef.current[fieldId]) {
       clearTimeout(activeFieldTimersRef.current[fieldId]);
     }
-    // Auto-release lock after 3 seconds of inactivity
+    // Auto-release lock after 10 seconds of inactivity
     activeFieldTimersRef.current[fieldId] = setTimeout(() => {
       activeFieldsRef.current.delete(fieldId);
-    }, 3000);
+    }, 10000);
   }, []);
 
   // Send a field update — debounced to avoid broadcasting every keystroke
@@ -175,22 +172,17 @@ export const useCollaborativeCanvas = (canvasId, clientName = '') => {
           client_name: clientName,
         }));
       } else {
-        // Fallback: HTTP save if WS is down
-        if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-        saveTimeoutRef.current = setTimeout(async () => {
-          setIsSaving(true);
-          try {
-            await axios.post(`${API}/canvas/save`, {
-              canvas_id: canvasId,
-              client_name: clientName,
-              answers: stateRef.current,
-            });
-          } catch (err) {
-            console.error('HTTP save failed:', err);
-          } finally {
-            setIsSaving(false);
-          }
-        }, 300);
+        // Fallback: HTTP save immediately (already debounced by DEBOUNCE_MS)
+        setIsSaving(true);
+        axios.post(`${API}/canvas/save`, {
+          canvas_id: canvasId,
+          client_name: clientName,
+          answers: stateRef.current,
+        }).catch((err) => {
+          console.error('HTTP save failed:', err);
+        }).finally(() => {
+          setIsSaving(false);
+        });
       }
     }, DEBOUNCE_MS);
   }, [canvasId, clientName, markFieldActive]);

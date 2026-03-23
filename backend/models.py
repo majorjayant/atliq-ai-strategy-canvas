@@ -44,8 +44,8 @@ class UserRegister(BaseModel):
 
 
 class UserLogin(BaseModel):
-    email: str
-    password: str
+    email: str = Field(..., min_length=3, max_length=255)
+    password: str = Field(..., min_length=1, max_length=128)
 
 
 class UserResponse(BaseModel):
@@ -83,6 +83,18 @@ class AdminUserUpdate(BaseModel):
 class ParseRequest(BaseModel):
     raw_text: str = Field(..., max_length=100000)
     client_name: Optional[str] = "Generated Canvas"
+
+
+class AIParseRequest(BaseModel):
+    raw_text: str = Field(..., max_length=100000)
+    client_name: Optional[str] = "Generated Canvas"
+    ai_model: Optional[str] = None
+    temperature: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+
+
+class CanvasLayoutUpdate(BaseModel):
+    sections: Dict[str, Dict[str, Any]]  # { sectionId: { x, y, width, height } }
+    questions: Optional[Dict[str, Dict[str, Any]]] = None
 
 
 class CanvasCreate(BaseModel):

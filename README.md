@@ -10,6 +10,15 @@ Built by AtliQ Technologies, this platform enables consulting firms to generate 
 
 | Feature | Description |
 |---------|-------------|
+| **AI-Powered Canvas Generation** | Claude API orchestrator with Analyst-Cartographer-Strategist loop for semantic parsing (v9.0) |
+| **AI Quality Auditor** | Critic agent validates generated canvases for omissions, misclassifications, and contradictions |
+| **Spatial Infinite Canvas** | Mural-style pan/zoom canvas view (React Flow) with draggable section nodes alongside classic form view |
+| **Relational Arrows** | AI-identified dependencies between questions rendered as edges on the spatial canvas |
+| **Heatmap Visualization** | Color-coded section nodes by completion percentage on the spatial canvas |
+| **AI-Powered Templates** | Type an industry description (e.g., "SaaS go-to-market") and AI generates a complete template with domain-specific questions |
+| **Canvas Analytics Dashboard** | Per-canvas insights: completion by section, most-skipped questions, response distributions for choice types, slider averages |
+| **Multi-Canvas Comparison** | Select 2-3 canvases for side-by-side diff — highlights divergent answers, added/removed sections across strategy iterations |
+| **AI Executive Summary** | One-click AI synthesis of canvas responses: key findings, risks with severity, actionable recommendations, KPIs to track |
 | **Multi-Format Parser (v7.0)** | Handles 10+ text formats — from structured phases to messy Zoom transcripts — with block-based preprocessing |
 | **Self-Learning** | The parser improves over time by learning from every canvas created, refining component type selection |
 | **8 Auto-Detected Input Types** | Sliders, date ranges, tag inputs, dropdowns, Likert scales, radio cards, multi-select, textarea — all inferred from text |
@@ -18,11 +27,12 @@ Built by AtliQ Technologies, this platform enables consulting firms to generate 
 | **Super Admin Portal** | Create, edit, delete platform users from `/admin/users` — no public registration |
 | **Canvas Templates** | Pre-built strategy templates (SWOT, OKR, Business Model Canvas, Porter's Five Forces, Sprint Retrospective) |
 | **Export (PDF & PPTX)** | Download completed canvases as PDF reports or PowerPoint presentations |
-| **Debounced Field Sync** | 600ms debounce prevents partial-text broadcasts; field-level locking stops remote overwrites while you type |
-| **Live Presence** | See how many users are viewing a canvas in real-time, with typing indicators |
+| **Debounced Field Sync** | 600ms debounce prevents partial-text broadcasts; 10s field-level locking stops remote overwrites while you type |
+| **Live Presence** | See how many users are viewing a canvas in real-time, with typing indicators + remote cursor overlay |
 | **WebSocket Heartbeat** | 30-second ping/pong keepalive detects and removes dead connections |
 | **Shareable Links** | One-click shareable URLs for each canvas — clients answer without needing an account |
-| **Toggleable Radio Cards** | Radio card selections can be deselected by clicking again |
+| **Toggleable Radio Cards** | Radio card selections can be deselected by clicking again (keyboard accessible) |
+| **Docker Deployment** | Coolify-compatible docker-compose with nginx, FastAPI, and MongoDB services |
 
 ---
 
@@ -31,12 +41,15 @@ Built by AtliQ Technologies, this platform enables consulting firms to generate 
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
 | **Frontend** | React 19 + Tailwind CSS + Shadcn/UI | Responsive dark-themed UI |
+| **Spatial Canvas** | React Flow (@xyflow/react v12) | Infinite pan/zoom canvas with custom nodes |
 | **Backend** | FastAPI (Python) | REST API + WebSocket server |
 | **Database** | MongoDB (Motor async driver) | Canvas configs, responses, users, learning data |
-| **Real-Time** | WebSockets (native FastAPI) | Debounced field-level sync, presence, typing |
-| **Auth** | JWT (PyJWT) + bcrypt | Role-based login, token-based access (superadmin/user) |
+| **Real-Time** | WebSockets (native FastAPI) + Yjs relay | Debounced field-level sync, presence, typing |
+| **AI** | Claude API (Anthropic SDK) | Semantic parsing, quality auditing, relationship inference |
+| **Auth** | JWT (PyJWT) + bcrypt | Role-based login, 24h token expiry (superadmin/user) |
 | **Export** | ReportLab (PDF) + python-pptx (PPTX) | Server-side document generation |
-| **Parser** | Rule-based Python v7.0 (block architecture) | Multi-format text analysis, component inference |
+| **Parser** | Rule-based Python v7.0 + AI Orchestrator v1.0 | Multi-format text analysis, semantic inference |
+| **Deploy** | Docker Compose + nginx | Coolify-compatible containerized deployment |
 
 ---
 
@@ -88,15 +101,17 @@ The platform uses **admin-managed authentication** — there is no public regist
 | **User** | ✅ | ✅ | Own canvases only | Own canvases only | ❌ | ❌ |
 | **Client (no login)** | ❌ | ❌ | Shared link only | ❌ | ❌ | ❌ |
 
-### Super Admin Defaults
+### Super Admin Setup
 
-| Field | Default Value | Env Var Override |
-|-------|---------------|------------------|
-| Email | `admin@atliq.com` | `SUPERADMIN_EMAIL` |
-| Password | `AtliQ@Super2024` | `SUPERADMIN_PASSWORD` |
-| Name | `Super Admin` | `SUPERADMIN_NAME` |
+Super admin credentials **must** be configured via environment variables. There are no defaults — the server will skip seeding if these are not set.
 
-> **Important**: Change the default credentials in production via environment variables.
+| Env Var | Required | Description |
+|---------|----------|-------------|
+| `SUPERADMIN_EMAIL` | Yes (first run) | Super admin email address |
+| `SUPERADMIN_PASSWORD` | Yes (first run) | Super admin password (min 6 chars) |
+| `SUPERADMIN_NAME` | No | Display name (defaults to "Super Admin") |
+
+> The super admin is seeded on first startup only. Changing the password env var later will NOT update an existing account — use the admin portal instead.
 
 ### How It Works
 
@@ -161,16 +176,18 @@ The v7.0 parser handles all of the following with high accuracy:
 ├── backend/
 │   ├── server.py              # FastAPI app: REST + WebSocket + Auth + Admin + Templates + Export
 │   ├── models.py              # Pydantic models (Canvas, User, AdminUser, Template, etc.)
-│   ├── auth.py                # JWT auth + role-based helpers (get_current_user, require_superadmin)
+│   ├── auth.py                # JWT auth + role-based helpers (no default secret)
 │   ├── export.py              # PDF and PPTX report generation
 │   ├── ws_manager.py          # WebSocket connection manager (rooms, presence, heartbeat)
 │   ├── parser.py              # Multi-format parser v7.0 (block architecture)
+│   ├── ai_orchestrator.py     # Claude AI: Analyst-Cartographer-Strategist loop + critic integration
+│   ├── ai_critic.py           # Strategic Auditor: validates canvas for omissions/contradictions
+│   ├── ai_templates.py        # AI template generation from industry descriptions
+│   ├── ai_summary.py          # AI executive summary generation from canvas responses
+│   ├── ai_config.py           # AI feature flags and model configuration
+│   ├── yjs_server.py          # Yjs CRDT relay server for conflict-free collaboration
+│   ├── Dockerfile             # Backend container definition
 │   ├── templates/             # Pre-built canvas template JSON files
-│   │   ├── swot_analysis.json
-│   │   ├── okr_planning.json
-│   │   ├── business_model_canvas.json
-│   │   ├── porters_five_forces.json
-│   │   └── sprint_retrospective.json
 │   ├── .env.example           # Environment variable template
 │   └── requirements.txt
 │
@@ -179,27 +196,40 @@ The v7.0 parser handles all of the following with high accuracy:
 │   │   ├── App.js             # Router + AuthProvider + route guards
 │   │   ├── contexts/
 │   │   │   └── AuthContext.js      # JWT auth state (login, logout, role awareness)
+│   │   ├── config/
+│   │   │   └── api.js                 # Shared API URL configuration
 │   │   ├── pages/
-│   │   │   ├── Dashboard.jsx       # Canvas management + stats + admin link
-│   │   │   ├── CanvasBuilder.jsx   # Text-to-canvas builder
-│   │   │   ├── CanvasEngine.jsx    # Real-time canvas + export buttons
-│   │   │   ├── TemplateLibrary.jsx # Browse and use templates
-│   │   │   ├── AdminUsers.jsx      # Super admin user management portal
-│   │   │   ├── Login.jsx           # User login (no register link)
-│   │   │   └── ResponsesView.jsx   # Responses viewer
+│   │   │   ├── Dashboard.jsx          # Canvas management + stats + admin link
+│   │   │   ├── CanvasBuilder.jsx      # Text-to-canvas builder (AI + rule-based toggle)
+│   │   │   ├── CanvasEngine.jsx       # Form-view canvas + export + AI summary
+│   │   │   ├── SpatialCanvas.jsx      # Infinite canvas view (React Flow)
+│   │   │   ├── CanvasAnalytics.jsx    # Analytics dashboard (completion, distributions)
+│   │   │   ├── CanvasCompare.jsx      # Multi-canvas comparison with diff highlighting
+│   │   │   ├── TemplateLibrary.jsx    # Browse templates + AI template generation
+│   │   │   ├── AdminUsers.jsx         # Super admin user management portal
+│   │   │   ├── Login.jsx              # User login (no register link)
+│   │   │   └── ResponsesView.jsx      # Responses viewer (CSV injection-safe export)
 │   │   ├── hooks/
-│   │   │   └── useCollaborativeCanvas.js  # WebSocket + debounce + field locking + JWT
+│   │   │   ├── useCollaborativeCanvas.js  # WebSocket + debounce + 10s field locking
+│   │   │   └── useSpatialLayout.js        # Config-to-ReactFlow node converter
 │   │   ├── components/
-│   │   │   ├── AppHeader.jsx       # Centered logo header
-│   │   │   ├── ProtectedRoute.jsx  # Auth guard — redirects to /login
-│   │   │   ├── AdminRoute.jsx      # Superadmin guard — redirects non-admins
-│   │   │   ├── ErrorBoundary.jsx   # React error boundary
+│   │   │   ├── AppHeader.jsx          # Centered logo header
+│   │   │   ├── ProtectedRoute.jsx     # Auth guard — redirects to /login
+│   │   │   ├── AdminRoute.jsx         # Superadmin guard — redirects non-admins
+│   │   │   ├── ErrorBoundary.jsx      # React error boundary
 │   │   │   └── canvas/
-│   │   │       ├── DynamicInput.jsx    # Component dispatcher (8 types, toggleable radio)
-│   │   │       ├── QuestionCard.jsx    # Question wrapper (React.memo optimized)
-│   │   │       ├── SectionHeader.jsx   # Phase header
-│   │   │       └── ProgressBar.jsx     # Progress tracking
-│   │   └── components/ui/        # Shadcn/UI component library (40+ files)
+│   │   │       ├── DynamicInput.jsx       # Component dispatcher (8 types, keyboard accessible)
+│   │   │       ├── QuestionCard.jsx       # Question wrapper (React.memo optimized)
+│   │   │       ├── SectionHeader.jsx      # Phase header
+│   │   │       ├── SectionNode.jsx        # React Flow node with heatmap coloring
+│   │   │       ├── QuestionNode.jsx       # React Flow question node
+│   │   │       ├── RelationEdge.jsx       # Dependency arrow edge
+│   │   │       ├── CanvasToolbar.jsx      # Zoom/minimap/heatmap controls
+│   │   │       ├── CursorOverlay.jsx      # Remote typing indicators
+│   │   │       ├── QualityReport.jsx      # AI audit score + issues panel
+│   │   │       ├── ExecutiveSummary.jsx   # AI executive summary modal
+│   │   │       └── ProgressBar.jsx        # Progress tracking
+│   │   └── components/ui/            # Shadcn/UI component library (40+ files)
 │   ├── .env.example
 │   └── package.json
 │
@@ -250,21 +280,32 @@ The v7.0 parser handles all of the following with high accuracy:
 | `GET` | `/api/canvases/:id/export/pdf` | Public | Download canvas as PDF |
 | `GET` | `/api/canvases/:id/export/pptx` | Public | Download canvas as PPTX |
 
-### Parser & State
+### Parser & AI
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/api/parse` | Parse raw text into JSON config (v7.0 parser) |
+| `POST` | `/api/parse` | Parse raw text into JSON config (rule-based v7.0 parser) |
+| `POST` | `/api/parse/ai` | Parse raw text using AI orchestrator (Claude API, includes critic audit) |
+| `POST` | `/api/templates/generate` | Generate canvas template from industry description (AI, requires auth) |
 | `POST` | `/api/canvas/deploy` | Deploy parsed config as canvas (requires auth) |
 | `POST` | `/api/canvas/save` | Save canvas answers (HTTP fallback) |
 | `GET` | `/api/canvas/:id` | Get saved answers |
+| `PUT` | `/api/canvases/:id/layout` | Update spatial layout positions (requires auth) |
 | `POST` | `/api/parser/feedback` | Submit parser corrections |
 | `GET` | `/api/parser/rules` | Get learned parser rules |
+
+### Analytics & Comparison
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/canvases/:id/analytics` | Aggregate analytics: completion by section, distributions, skip rates |
+| `POST` | `/api/canvases/compare` | Compare 2-3 canvases side-by-side with diff detection |
+| `GET` | `/api/canvases/:id/export/summary` | AI executive summary of canvas responses (requires AI enabled) |
 
 ### WebSocket
 | Endpoint | Description |
 |----------|-------------|
 | `ws://host/api/ws/canvas/:id` | Real-time collaborative editing (anonymous) |
 | `ws://host/api/ws/canvas/:id?token=JWT` | Authenticated real-time editing |
+| `ws://host/api/ws/yjs/:id` | Yjs CRDT relay for conflict-free spatial sync |
 
 ---
 
@@ -324,20 +365,30 @@ The v7.0 parser handles all of the following with high accuracy:
 ## Environment Variables
 
 ### Backend (`backend/.env`)
-```
+```bash
+# Required
 MONGO_URL="mongodb://localhost:27017"
 DB_NAME="strategy_canvas"
-CORS_ORIGINS="http://localhost:3000"
-JWT_SECRET="your-secret-key-change-in-production"
+JWT_SECRET="generate-with-python-c-import-secrets-print-secrets-token-hex-32"
 
-# Super Admin (optional — defaults shown)
-SUPERADMIN_EMAIL="admin@atliq.com"
-SUPERADMIN_PASSWORD="AtliQ@Super2024"
+# Required for first-time setup
+SUPERADMIN_EMAIL="admin@yourcompany.com"
+SUPERADMIN_PASSWORD="your-strong-password"
+
+# Optional
+CORS_ORIGINS="http://localhost:3000"
 SUPERADMIN_NAME="Super Admin"
+
+# AI Features (optional — rule-based parser works without these)
+ANTHROPIC_API_KEY="sk-ant-..."
+AI_ENABLED=true
+AI_MODEL="claude-sonnet-4-6-20250514"
+AI_MAX_TOKENS=4096
+AI_TEMPERATURE=0.3
 ```
 
 ### Frontend (`frontend/.env`)
-```
+```bash
 REACT_APP_BACKEND_URL=http://localhost:8001
 ```
 
@@ -345,19 +396,33 @@ REACT_APP_BACKEND_URL=http://localhost:8001
 
 ## Security
 
+- **No Default Secrets**: JWT_SECRET is required at startup — no fallback value. Super admin credentials must be explicitly configured via env vars.
+- **Rate Limiting**: Public endpoints rate-limited via slowapi (30/min parse, 10/min AI, 60/min canvas read)
+- **Non-Blocking AI**: All Claude API calls wrapped with `asyncio.to_thread()` to prevent event loop blocking under load
 - **Role-Based Access Control**: Superadmin and user roles enforced at API level via JWT claims
+- **24-Hour Token Expiry**: JWT tokens expire after 24 hours
 - **No Public Registration**: Users can only be created by a super admin — prevents unauthorized access
 - **CORS**: Explicit origin whitelist (never defaults to `*` in production)
-- **Authentication**: JWT tokens with role claim, 72-hour expiry, bcrypt password hashing
 - **Input Validation**: Field IDs sanitized to prevent MongoDB injection, canvas config validated via Pydantic
-- **WebSocket Security**: Optional JWT auth via query parameter, heartbeat ping/pong (30s interval)
-- **Environment Safety**: Required env vars validated at startup with clear error messages
+- **CSV Injection Prevention**: Exported CSV data sanitized against formula injection (`=`, `+`, `-`, `@`)
+- **Error Sanitization**: 5xx responses return generic messages — internal error details are logged server-side only
+- **WebSocket Security**: Optional JWT auth via query parameter, heartbeat ping/pong (30s interval), 10s field locking
+- **Keyboard Accessibility**: Radio card inputs support Enter/Space key activation with proper ARIA roles
+- **Focus Management**: Modal dialogs trap focus and support Escape key dismissal
+- **Lazy Loading**: Page components loaded on demand to reduce initial bundle size
 - **Admin Self-Delete Protection**: Super admins cannot delete their own account
 
 ---
 
 ## Deployment
 
+### Docker (recommended)
+```bash
+docker-compose up --build
+```
+Frontend on port 80, backend on port 8001, MongoDB on 27017. See `docker-compose.yml` for full configuration.
+
+### Manual
 See [DEPLOYMENT_GUIDE.md](./DEPLOYMENT_GUIDE.md) for complete instructions covering:
 - MongoDB Atlas setup (free tier)
 - Backend deployment (Railway, Render, Fly.io)

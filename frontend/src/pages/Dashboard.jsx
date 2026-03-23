@@ -17,8 +17,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+import { API } from '@/config/api';
 
 export const Dashboard = () => {
   const navigate = useNavigate();
@@ -40,7 +39,10 @@ export const Dashboard = () => {
 
   useEffect(() => {
     loadCanvases();
-    const interval = setInterval(loadCanvases, 30000);
+    // Only poll when tab is visible
+    const interval = setInterval(() => {
+      if (!document.hidden) loadCanvases();
+    }, 30000);
     return () => clearInterval(interval);
   }, []);
 

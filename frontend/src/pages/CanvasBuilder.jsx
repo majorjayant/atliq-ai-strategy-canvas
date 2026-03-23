@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { Sparkles, FileText, Zap, ArrowRight, CheckCircle2, AlertCircle, Eye, Code } from 'lucide-react';
+import { Sparkles, FileText, Zap, ArrowRight, CheckCircle2, AlertCircle, Eye, Code, Brain, ShieldCheck } from 'lucide-react';
+import { QualityReport } from '@/components/canvas/QualityReport';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { AppHeader } from '@/components/AppHeader';
 import { toast } from 'sonner';
-
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+import { API } from '@/config/api';
 
 const SAMPLE_TEXT = `Phase 1: Company Overview
 Context: Understanding your business fundamentals.
@@ -74,6 +73,9 @@ export const CanvasBuilder = () => {
   const [generatedConfig, setGeneratedConfig] = useState(null);
   const [step, setStep] = useState(1); // 1: Input, 2: Preview, 3: Success
   const [showJSON, setShowJSON] = useState(false);
+  const [useAI, setUseAI] = useState(false);
+  const [aiMetadata, setAiMetadata] = useState(null);
+  const [audit, setAudit] = useState(null);
 
   const handleLoadSample = () => {
     setRawText(SAMPLE_TEXT);
@@ -88,22 +90,36 @@ export const CanvasBuilder = () => {
     }
 
     setLoading(true);
+    setAiMetadata(null);
+    setAudit(null);
     try {
-      const response = await axios.post(`${API}/parse`, {
+      const endpoint = useAI ? `${API}/parse/ai` : `${API}/parse`;
+      const response = await axios.post(endpoint, {
         raw_text: rawText,
         client_name: clientName || 'My Strategy Canvas'
       });
 
       if (response.data.success) {
         setGeneratedConfig(response.data.config);
+        if (response.data.ai_metadata) {
+          setAiMetadata(response.data.ai_metadata);
+        }
+        if (response.data.audit) {
+          setAudit(response.data.audit);
+        }
         setStep(2);
-        toast.success('Canvas generated successfully!');
+        toast.success(useAI ? 'AI canvas generated!' : 'Canvas generated successfully!');
       } else {
         toast.error('Failed to generate canvas');
       }
     } catch (error) {
       console.error('Parse error:', error);
-      toast.error(error.response?.data?.detail || 'Failed to parse questionnaire');
+      const detail = error.response?.data?.detail || 'Failed to parse questionnaire';
+      toast.error(detail);
+      // If AI fails, suggest fallback
+      if (useAI) {
+        toast.info('Tip: Try "Quick Generate" for instant rule-based parsing.');
+      }
     } finally {
       setLoading(false);
     }
@@ -226,8 +242,43 @@ export const CanvasBuilder = () => {
                   />
                 </div>
 
-                <Button 
-                  onClick={handleGenerate} 
+                {/* AI / Quick Toggle */}
+                <div className="flex items-center gap-2 mb-4 p-3 rounded-lg bg-secondary/50 border border-border">
+                  <button
+                    type="button"
+                    onClick={() => setUseAI(false)}
+                    className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium transition-all ${
+                      !useAI
+                        ? 'bg-primary text-primary-foreground shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
+                    }`}
+                    data-testid="quick-generate-toggle"
+                  >
+                    <Zap className="w-4 h-4" />
+                    Quick Generate
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUseAI(true)}
+                    className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium transition-all ${
+                      useAI
+                        ? 'bg-primary text-primary-foreground shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
+                    }`}
+                    data-testid="ai-generate-toggle"
+                  >
+                    <Brain className="w-4 h-4" />
+                    AI Generate
+                  </button>
+                </div>
+                {useAI && (
+                  <p className="text-xs text-muted-foreground mb-4">
+                    AI analyzes your text semantically — identifying strategic clusters, inferring context, and generating richer canvases. Takes ~10 seconds.
+                  </p>
+                )}
+
+                <Button
+                  onClick={handleGenerate}
                   disabled={loading || !rawText.trim()}
                   className="w-full bg-primary hover:bg-primary/90"
                   size="lg"
@@ -236,12 +287,12 @@ export const CanvasBuilder = () => {
                   {loading ? (
                     <>
                       <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                      Generating...
+                      {useAI ? 'AI is analyzing...' : 'Generating...'}
                     </>
                   ) : (
                     <>
-                      <Sparkles className="w-4 h-4 mr-2" />
-                      Generate Canvas
+                      {useAI ? <Brain className="w-4 h-4 mr-2" /> : <Sparkles className="w-4 h-4 mr-2" />}
+                      {useAI ? 'Generate with AI' : 'Generate Canvas'}
                       <ArrowRight className="w-4 h-4 ml-2" />
                     </>
                   )}
@@ -289,6 +340,25 @@ export const CanvasBuilder = () => {
                 </p>
               </div>
             </div>
+
+            {/* AI metadata badge */}
+            {aiMetadata && (
+              <div className="flex items-center gap-3 mb-6 p-3 rounded-lg bg-primary/5 border border-primary/20">
+                <Brain className="w-4 h-4 text-primary shrink-0" />
+                <span className="text-xs text-muted-foreground">
+                  Generated by <span className="font-medium text-foreground">{aiMetadata.model}</span>
+                  {' '} in {(aiMetadata.latency_ms / 1000).toFixed(1)}s
+                  {' · '}{aiMetadata.input_tokens + aiMetadata.output_tokens} tokens
+                </span>
+              </div>
+            )}
+
+            {/* Quality Report */}
+            {audit && (
+              <div className="mb-6">
+                <QualityReport audit={audit} />
+              </div>
+            )}
 
             {/* Preview */}
             <div className="mb-6">

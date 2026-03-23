@@ -4,11 +4,10 @@ import { useNavigate } from 'react-router-dom';
 import * as LucideIcons from 'lucide-react';
 import { AppHeader } from '@/components/AppHeader';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
-import { Sparkles, ArrowRight, Layers } from 'lucide-react';
-
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+import { Sparkles, ArrowRight, Layers, Brain, Wand2 } from 'lucide-react';
+import { API } from '@/config/api';
 
 const CATEGORY_COLORS = {
   Strategy: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
@@ -22,6 +21,8 @@ export const TemplateLibrary = () => {
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(null);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiGenerating, setAiGenerating] = useState(false);
 
   useEffect(() => {
     const loadTemplates = async () => {
@@ -146,10 +147,64 @@ export const TemplateLibrary = () => {
           })}
         </div>
 
+        {/* AI Template Generator */}
+        <div className="mt-12 canvas-card border-primary/20">
+          <div className="flex items-center gap-2 mb-3">
+            <Brain className="w-5 h-5 text-primary" />
+            <h2 className="text-lg font-bold">Generate Custom Template with AI</h2>
+          </div>
+          <p className="text-sm text-muted-foreground mb-4">
+            Describe your industry or use case and AI will generate a complete template with domain-specific questions and benchmarks.
+          </p>
+          <div className="flex gap-3">
+            <Textarea
+              value={aiPrompt}
+              onChange={(e) => setAiPrompt(e.target.value)}
+              placeholder='e.g., "SaaS go-to-market strategy" or "healthcare compliance audit" or "Series A fundraising readiness"'
+              className="flex-1 min-h-[80px] text-sm"
+              data-testid="ai-template-input"
+            />
+          </div>
+          <Button
+            onClick={async () => {
+              if (!aiPrompt.trim()) { toast.error('Please describe your template'); return; }
+              setAiGenerating(true);
+              try {
+                const res = await axios.post(`${API}/templates/generate`, { description: aiPrompt });
+                if (res.data.success) {
+                  toast.success(`Template "${res.data.template.name}" generated!`);
+                  setTemplates(prev => [res.data.template, ...prev]);
+                  setAiPrompt('');
+                }
+              } catch (err) {
+                toast.error(err.response?.data?.detail || 'Failed to generate template');
+              } finally {
+                setAiGenerating(false);
+              }
+            }}
+            disabled={aiGenerating || !aiPrompt.trim()}
+            className="mt-3 w-full"
+            size="lg"
+            data-testid="ai-template-generate-btn"
+          >
+            {aiGenerating ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
+                AI is generating your template...
+              </>
+            ) : (
+              <>
+                <Wand2 className="w-4 h-4 mr-2" />
+                Generate Template with AI
+              </>
+            )}
+          </Button>
+        </div>
+
         {/* Custom Canvas CTA */}
-        <div className="mt-12 text-center">
+        <div className="mt-8 text-center">
           <p className="text-muted-foreground mb-4">
-            Don't see what you need? Build your own from scratch.
+            Prefer to start from scratch?
           </p>
           <Button onClick={() => navigate('/builder')} variant="outline" size="lg">
             <Sparkles className="w-4 h-4 mr-2" />

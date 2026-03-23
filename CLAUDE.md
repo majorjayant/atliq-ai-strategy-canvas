@@ -22,13 +22,20 @@ The platform uses **admin-managed authentication** — there is no public regist
 
 ```
 backend/
-  server.py            # FastAPI app — REST + WebSocket + Auth + Admin + Templates + Export
+  server.py            # FastAPI app — REST + WebSocket + Auth + Admin + Templates + Export + Analytics
   models.py            # Pydantic models (Canvas, User, AdminUserCreate/Update, Template)
-  auth.py              # JWT auth: create_access_token (with role), require_superadmin
+  auth.py              # JWT auth: create_access_token (with role), require_superadmin, NO default secret
   export.py            # PDF and PPTX report generation
   parser.py            # StrategyCanvasParser v7.0 (block-based, 10+ formats)
+  ai_orchestrator.py   # Claude AI: Analyst-Cartographer-Strategist loop + critic feedback
+  ai_critic.py         # Strategic Auditor: validates canvas for omissions/contradictions
+  ai_templates.py      # AI template generation from industry descriptions
+  ai_summary.py        # AI executive summary from canvas responses
+  ai_config.py         # AI feature flags and model configuration (lazy env reads)
+  yjs_server.py        # Yjs CRDT relay server for conflict-free collaboration
   ws_manager.py        # WebSocket connection/room manager with heartbeat
   templates/           # Pre-built canvas template JSON files
+  Dockerfile           # Backend container definition
   requirements.txt     # Python dependencies
   .env.example         # Environment variable template
   tests/               # pytest tests (parser, API, WebSocket)
@@ -38,22 +45,29 @@ frontend/
     App.js             # Router + AuthProvider + ProtectedRoute/AdminRoute guards
     contexts/
       AuthContext.js   # JWT auth state (login, logout, isSuperAdmin, role)
+    config/
+      api.js           # Shared API URL configuration (single source of truth)
     pages/
       Dashboard.jsx    # Canvas list, stats, templates CTA, admin link (superadmin)
-      CanvasBuilder.jsx # Text-to-canvas builder
-      CanvasEngine.jsx # Real-time canvas renderer + export buttons
-      TemplateLibrary.jsx # Browse and use templates
+      CanvasBuilder.jsx # Text-to-canvas builder (AI + rule-based toggle)
+      CanvasEngine.jsx # Form-view canvas + export + AI summary + analytics link
+      SpatialCanvas.jsx # Infinite canvas view (React Flow)
+      CanvasAnalytics.jsx # Analytics dashboard (completion, distributions, skip rates)
+      CanvasCompare.jsx # Multi-canvas side-by-side comparison with diff
+      TemplateLibrary.jsx # Browse templates + AI template generation
       AdminUsers.jsx   # Super admin user management portal (CRUD users)
       Login.jsx        # User login (no register link)
-      ResponsesView.jsx
+      ResponsesView.jsx # Responses viewer (CSV injection-safe export)
     hooks/
-      useCollaborativeCanvas.js  # WebSocket hook (debounce, locking, reconnect, JWT)
+      useCollaborativeCanvas.js  # WebSocket hook (debounce, 10s locking, reconnect, JWT)
+      useSpatialLayout.js        # Config-to-ReactFlow node converter with auto-layout
     components/
       ProtectedRoute.jsx  # Auth guard — redirects to /login if not authenticated
       AdminRoute.jsx      # Superadmin guard — redirects non-admins to Dashboard
       AppHeader.jsx       # Centered logo header
       ErrorBoundary.jsx   # React error boundary
-      canvas/          # DynamicInput, QuestionCard (React.memo), SectionHeader, ProgressBar
+      canvas/          # DynamicInput, QuestionCard, SectionNode, QuestionNode, RelationEdge,
+                       # CanvasToolbar, CursorOverlay, QualityReport, ExecutiveSummary, ProgressBar
       ui/              # Shadcn/UI components (40+ files)
   .env.example
   package.json
@@ -149,7 +163,7 @@ cd frontend && yarn test --watchAll=false
 - **Parser v7.0** supports 8 UI component types: textarea, radio-card, multi-select, slider, tagify, date-range, dropdown, likert
 - **Radio cards are toggleable** — clicking a selected radio card deselects it
 - **Self-learning**: Parser stores corrections in MongoDB and applies learned rules on subsequent parses
-- **WebSocket sync**: Field-level (not form-level), with 600ms debounce and 3s auto-release locking
+- **WebSocket sync**: Field-level (not form-level), with 600ms debounce and 10s auto-release locking
 - **WebSocket heartbeat**: 30s ping/pong interval detects dead connections
 - **Authentication**: JWT-based with role claim (superadmin/user), auto-seeded super admin on startup
 - **No public registration**: Users are created by super admins only via `/api/admin/users`
@@ -162,11 +176,16 @@ cd frontend && yarn test --watchAll=false
 
 ## Known Pitfalls
 
-- `emergentintegrations` package was removed from requirements.txt — it was an unused custom package
+- **JWT_SECRET is mandatory** — server exits if not set (no default). Generate with `python -c "import secrets; print(secrets.token_hex(32))"`
+- **Super admin has no default credentials** — set `SUPERADMIN_EMAIL` + `SUPERADMIN_PASSWORD` env vars for first-time setup, or no admin is seeded
 - CORS defaults to `http://localhost:3000` if `CORS_ORIGINS` is not set (not `*`)
 - Server exits immediately if `MONGO_URL` or `DB_NAME` env vars are missing
 - QuestionCard uses React.memo — ensure props are stable references to avoid unnecessary re-renders
-- Super admin is seeded only if the email doesn't already exist in the DB — changing `SUPERADMIN_PASSWORD` env var won't update an existing account (delete from DB first or use admin portal)
-- `Register.jsx` still exists in the codebase but has no route — it's unreachable
-- Admin cannot delete their own account (returns 400) — this is intentional to prevent lockout
-- JWT tokens include the `role` claim — if a user's role is changed, they must re-login to get a new token
+- Super admin is seeded only if the email doesn't already exist — changing password env var won't update existing account
+- Admin cannot delete their own account (returns 400) — intentional lockout prevention
+- JWT tokens expire after 24 hours — tokens include `role` claim, user must re-login if role changes
+- AI features require `ANTHROPIC_API_KEY` — rule-based parser works as fallback without it
+- 5xx error responses are sanitized — internal details logged server-side only, not exposed to clients
+- `Register.jsx` was removed (dead code) — no public registration by design
+- API URLs centralized in `frontend/src/config/api.js` — do not redeclare in page components
+- Field locking timeout is 10 seconds — remote updates ignored while local user actively types
